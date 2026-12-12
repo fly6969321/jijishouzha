@@ -276,48 +276,6 @@ color: var(--as-accent-fg);
 border-color: transparent;
 box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
 }
-#as-panel label.as-chk {
-display: flex;
-align-items: center;
-justify-content: space-between;
-gap: 6px;
-margin: 10px 0 0;
-padding: 8px 12px;
-border-radius: 10px;
-background: var(--as-btn);
-border: 1px solid var(--as-field-line);
-font-size: 13px;
-font-weight: 700;
-cursor: pointer;
-}
-#as-panel label.as-chk .as-chk-txt { color: var(--as-fg); letter-spacing: 0.02em; }
-#as-panel label.as-chk input#as-auto-on {
-appearance: none !important;
--webkit-appearance: none !important;
-width: 46px !important;
-min-width: 46px !important;
-max-width: 46px !important;
-height: 26px !important;
-min-height: 26px !important;
-max-height: 26px !important;
-padding: 0 !important;
-margin: 0 !important;
-flex: 0 0 auto !important;
-border: none !important;
-border-radius: 999px !important;
-background-color: rgba(128, 128, 128, 0.32) !important;
-background-image: radial-gradient(circle 10px at 50% 50%, #ffffff 9.5px, rgba(255, 255, 255, 0) 10px) !important;
-background-size: 20px 20px !important;
-background-repeat: no-repeat !important;
-background-position: 3px center !important;
-box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15) !important;
-cursor: pointer;
-transition: background-color 0.18s, background-position 0.18s;
-}
-#as-panel label.as-chk input#as-auto-on:checked {
-background-color: var(--as-accent) !important;
-background-position: 23px center !important;
-}
 #as-entries { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; margin-top: 8px; }
 .as-entry-item {
 background: var(--as-field);
@@ -398,30 +356,6 @@ color: var(--as-fg2); font-size: 13px; line-height: 1; padding: 2px 4px; border-
 .as-addrow button { flex: 0 0 auto; padding: 5px 10px; font-size: 12px; border-radius: 7px; cursor: pointer;
 background: var(--as-btn); color: var(--as-fg); border: 1px solid var(--as-field-line); }
 .as-addrow button:hover { background: var(--as-accent-soft); color: var(--as-accent); border-color: var(--as-accent); }
-#as-panel label.as-chk2 {
-display: flex; align-items: center; justify-content: space-between; gap: 6px;
-margin: 10px 0 0; padding: 8px 12px; border-radius: 10px;
-background: var(--as-btn); border: 1px solid var(--as-field-line);
-font-size: 13px; font-weight: 700; cursor: pointer;
-}
-#as-panel label.as-chk2 .as-chk-txt { color: var(--as-fg); letter-spacing: 0.02em; }
-#as-panel label.as-chk2 input#arc-auto {
-appearance: none !important; -webkit-appearance: none !important;
-width: 46px !important; min-width: 46px !important; max-width: 46px !important;
-height: 26px !important; min-height: 26px !important; max-height: 26px !important;
-padding: 0 !important; margin: 0 !important; flex: 0 0 auto !important;
-border: none !important; border-radius: 999px !important;
-background-color: rgba(128, 128, 128, 0.32) !important;
-background-image: radial-gradient(circle 10px at 50% 50%, #ffffff 9.5px, rgba(255, 255, 255, 0) 10px) !important;
-background-size: 20px 20px !important; background-repeat: no-repeat !important;
-background-position: 3px center !important;
-box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15) !important;
-cursor: pointer; transition: background-color 0.18s, background-position 0.18s;
-}
-#as-panel label.as-chk2 input#arc-auto:checked {
-background-color: var(--as-accent) !important;
-background-position: 23px center !important;
-}
 .as-siterow { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; margin-top: 3px; }
 .as-siterow select { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
 .as-siterow button {
@@ -679,7 +613,38 @@ body:has(#as-panel[data-theme="day"]) #as-big-overlay {
 #as-panel .as-tabs { gap:5px; padding:3px; background:var(--as-ledger);border:1px solid var(--as-line);border-radius:6px; }
 #as-panel .as-tab {padding:5px 8px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--as-fg2);box-shadow:none;}
 #as-panel .as-tab.on {background:var(--as-bg2);border-color:var(--as-field-line);color:var(--as-accent);box-shadow:0 1px 2px #17231713;}
-#as-panel label:is(.as-chk,.as-chk2) {border-radius:6px;background:var(--as-ledger);border-color:var(--as-line);padding:7px 10px;}
+/* 轨道缩小，整行仍是原来的点击区域。 */
+#as-panel label:is(.as-chk,.as-chk2) {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  box-sizing:border-box; min-height:42px; margin:10px 0 0; padding:7px 10px;
+  background:var(--as-ledger); border:1px solid var(--as-line); border-radius:6px;
+  font-size:13px; font-weight:700; color:var(--as-fg); letter-spacing:.02em; cursor:pointer;
+}
+#as-panel :is(#as-auto-on,#arc-auto) {
+  -webkit-appearance:none !important;
+  appearance:none !important;
+  box-sizing:border-box; flex:none !important;
+  width:34px !important; min-width:0 !important; max-width:none !important;
+  height:18px !important; min-height:0 !important; max-height:none !important;
+  padding:0 !important; margin:0 !important; border:0 !important; border-radius:99px !important;
+  transform:none !important; filter:none !important;
+  background:var(--as-field-line) radial-gradient(circle, #fffef9 6.5px, transparent 7px)
+    2px center / 14px 14px no-repeat !important;
+  box-shadow:inset 0 0 0 1px #192d2112 !important;
+  cursor:pointer; transition:background-position .16s ease, background-color .16s ease;
+}
+#as-panel :is(#as-auto-on,#arc-auto):checked {
+  background-color:var(--as-switch-on, var(--as-accent)) !important;
+  background-position:18px center !important;
+}
+#as-panel[data-theme="night"] { --as-switch-on:#708976; }
+#as-panel :is(#as-auto-on,#arc-auto):not(:focus-visible) { outline:none !important; }
+/* 酒馆会用复选框伪元素绘制勾号。仅移除这两个开关上的装饰。 */
+#as-panel :is(#as-auto-on,#arc-auto)::before,
+#as-panel :is(#as-auto-on,#arc-auto)::after {
+  content:none !important;
+  display:none !important;
+}
 #as-panel .as-siterow button { min-width:29px;height:29px; }
 #as-panel .as-entry-item, #as-panel .as-li {background:var(--as-field);border:1px solid var(--as-line);border-radius:4px;padding:7px 9px;}
 #as-panel .as-entry-item.sel {background:var(--as-accent-soft);border-color:var(--as-accent);box-shadow:inset 3px 0 var(--as-accent);}

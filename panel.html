@@ -1,7 +1,7 @@
 <div id="as-ball" title="打开叽叽手札">📝</div>
 <div id="as-panel" data-theme="day">
 <div id="as-panel-head">
-<span class="as-cover-title"><strong>叽叽手札</strong><small>v0.2.30</small></span>
+<span class="as-cover-title"><strong>叽叽手札</strong><small>v0.2.31</small></span>
 <span class="as-head-r">
 <button type="button" id="as-ball-toggle" class="as-iconbtn" title="显示/隐藏悬浮球">📌</button>
 <button type="button" id="as-theme" class="as-iconbtn" title="切换日/夜">🌙</button>
@@ -85,7 +85,7 @@
 <div class="as-field"><label>大总结块数</label><input id="as-large-chunk" type="number" min="3" max="500"></div>
 </div>
 <div class="as-field"><label>保留条数</label><input id="as-reserve" type="number" min="0" max="50"></div>
-<label class="as-chk"><span class="as-chk-txt">自动总结</span><input type="checkbox" id="as-auto-on"></label>
+<label class="as-chk"><span class="as-chk-txt">自动总结</span><input type="checkbox" role="switch" id="as-auto-on"></label>
 <div class="as-btns">
 <button type="button" id="as-save-cfg">保存设置</button>
 </div>
@@ -143,7 +143,7 @@
 <div class="as-field"><label>多少楼提取一次</label><input id="arc-chunk" type="number" min="3" max="500"></div>
 </div>
 <div class="as-field" hidden><input id="arc-depth" type="number" min="0" max="50"></div><p class="as-hint">脉络＋重要物品：同一个预设 system 条目，每轮读取 {{getvar::asArcInjection}}。位置在预设内调整；此处不再修改世界书。已有记录点「编辑」，修改后点保存。</p>
-<label class="as-chk2"><span class="as-chk-txt">自动提取</span><input type="checkbox" id="arc-auto"></label>
+<label class="as-chk2"><span class="as-chk-txt">自动提取</span><input type="checkbox" role="switch" id="arc-auto"></label>
 <div class="as-btns">
 <button type="button" id="arc-save-cfg">立即保存</button>
 <button type="button" id="arc-rebuild">全楼重建</button>
