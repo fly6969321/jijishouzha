@@ -1,6 +1,6 @@
 import { boundWorldbook, readEntries, updateEntries } from './worldbook.js';
 
-const AS_VERSION = '0.2.29';
+const AS_VERSION = '0.2.30';
 const TAG = '[叽叽手札]';
 const runtime = {};
 let tavo;
