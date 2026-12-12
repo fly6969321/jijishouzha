@@ -1,0 +1,219 @@
+<div id="as-ball" title="打开叽叽手札">📝</div>
+<div id="as-panel" data-theme="day">
+<div id="as-panel-head">
+<span class="as-cover-title"><strong>叽叽手札</strong><small>v0.2.29</small></span>
+<span class="as-head-r">
+<button type="button" id="as-ball-toggle" class="as-iconbtn" title="显示/隐藏悬浮球">📌</button>
+<button type="button" id="as-theme" class="as-iconbtn" title="切换日/夜">🌙</button>
+<button type="button" id="as-close" class="as-iconbtn" title="关闭">✕</button>
+</span>
+</div>
+<div id="as-panel-body">
+<div class="as-vtabs">
+<button type="button" class="as-vtab on" data-view="sum">叽叽总结</button>
+<button type="button" class="as-vtab" data-view="arc">脉络 · 物品</button>
+</div>
+<div id="as-view-sum" class="as-view on">
+<section class="as-pane">
+<h5>操作</h5>
+<div class="as-main-btns">
+<button type="button" id="as-run-auto">立即自动总结</button>
+<button type="button" id="as-stop">停止</button>
+</div>
+<div id="as-status" data-k="" role="status" aria-live="polite"></div>
+<div class="as-row"><span class="as-hint" id="as-threshold"></span></div>
+<h5>手动总结</h5>
+<div class="as-row">
+<label>起</label><input class="as-mini" id="as-manual-s" type="number" min="0" placeholder="起">
+<label>~</label><input class="as-mini" id="as-manual-e" type="number" min="0" placeholder="止">
+<select id="as-manual-type" style="flex:1 1 auto; width:auto;">
+<option value="small">小总结</option>
+<option value="large">大总结</option>
+</select>
+<button type="button" id="as-run-manual" class="as-minibtn">总结</button>
+</div>
+</section>
+<section class="as-pane">
+<h5>状态</h5>
+<div class="as-grid2">
+<div class="as-field"><label>消息总数</label><input id="as-total" type="text" readonly value="–"></div>
+<div class="as-field"><label>未总结</label><input id="as-unsum" type="text" readonly value="–"></div>
+<div class="as-field"><label>小总结</label><input id="as-small-end" type="text" readonly value="–"></div>
+<div class="as-field"><label>大总结</label><input id="as-large-end" type="text" readonly value="–"></div>
+</div>
+</section>
+<section class="as-pane">
+<h5>API 设置</h5>
+<div class="as-field"><label>站点</label>
+<div class="as-siterow">
+<select id="as-site-sel"></select>
+<button type="button" id="as-site-add" title="新建站点">＋</button>
+<button type="button" id="as-site-ren" title="改名">✎</button>
+<button type="button" id="as-site-del" title="删除">🗑</button>
+</div>
+</div>
+<div class="as-field" id="as-url-field"><label>API 地址</label><input id="as-api-url" type="text" placeholder="https://api.example.com/v1"></div>
+<div class="as-field" id="as-key-field"><label>API Key</label><input id="as-api-key" type="password" placeholder="sk-..."></div>
+<div id="as-vertex-fields" style="display:none">
+<p class="as-hint">使用酒馆已验证并保存的 Vertex AI 服务账号 JSON 密钥（Full 模式），无需重复粘贴。模型可在下方选择或手填。</p>
+<div class="as-grid2">
+<div class="as-field"><label>地区（留空跟随酒馆）</label><input id="as-vertex-region" type="text" placeholder="global / us-central1"></div>
+<div class="as-field"><label>输出上限（tokens）</label><input id="as-vertex-max-tokens" type="number" min="256" max="65536" value="8192"></div>
+</div>
+<p class="as-hint" id="as-vertex-hint"></p>
+</div>
+<div class="as-field"><label>模型</label>
+<div class="as-row" style="flex-wrap:nowrap;">
+<select id="as-model-sel" style="flex:1 1 0; min-width:0; width:auto;"><option value="">选择或手动输入…</option></select>
+<button type="button" id="as-fetch-models" class="as-minibtn as-fetchbtn" title="拉取模型"><span class="as-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span></button>
+</div>
+<input id="as-api-model" type="text" placeholder="gpt-4o-mini" style="display:none">
+</div>
+<div class="as-btns">
+<button type="button" id="as-test">测试连接</button>
+</div>
+<p class="as-hint">站点与「脉络 · 物品」分区共用；两边各自选站与模型。</p>
+</section>
+<section class="as-pane">
+<h5>总结设置</h5>
+<div class="as-tabs">
+<button type="button" class="as-tab on" data-type="small">小总结</button>
+<button type="button" class="as-tab" data-type="large">大总结</button>
+</div>
+<div class="as-grid2">
+<div class="as-field"><label>小总结块数</label><input id="as-small-chunk" type="number" min="3" max="100"></div>
+<div class="as-field"><label>大总结块数</label><input id="as-large-chunk" type="number" min="3" max="500"></div>
+</div>
+<div class="as-field"><label>保留条数</label><input id="as-reserve" type="number" min="0" max="50"></div>
+<label class="as-chk"><span class="as-chk-txt">自动总结</span><input type="checkbox" id="as-auto-on"></label>
+<div class="as-btns">
+<button type="button" id="as-save-cfg">保存设置</button>
+</div>
+</section>
+<section class="as-pane">
+<h5>提示词</h5>
+<div class="as-field as-editor-field"><label>破防协议</label><textarea id="as-break-armor"></textarea><button type="button" class="as-bigbtn" data-target="as-break-armor" title="大窗编辑"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 14 L14 2 M14 8 V2 H8 M2 8 V14 H8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="as-field as-editor-field"><label>总结规则</label><textarea id="as-summary-prompt"></textarea><button type="button" class="as-bigbtn" data-target="as-summary-prompt" title="大窗编辑"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 14 L14 2 M14 8 V2 H8 M2 8 V14 H8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="as-btns">
+<button type="button" id="as-reset-prompts">恢复默认</button>
+</div>
+</section>
+<section class="as-pane">
+<h5>世界书总结条目</h5>
+<div id="as-entries"></div>
+<div class="as-field as-editor-field"><label>条目内容</label><textarea id="as-entry-content" placeholder="选择左侧条目后在此编辑 / 查看内容"></textarea><button type="button" class="as-bigbtn" data-target="as-entry-content" title="大窗编辑"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 14 L14 2 M14 8 V2 H8 M2 8 V14 H8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="as-btns">
+<button type="button" id="as-save-entry">保存修改</button>
+</div>
+<h5>二次压缩</h5>
+<div class="as-btns">
+<button type="button" id="as-run-compress">二次压缩</button>
+</div>
+<div id="as-cz-status" data-k="" role="status" aria-live="polite"></div>
+<div class="as-field as-editor-field" id="as-cz-preview" style="display:none"><label id="as-cz-preview-label">压缩结果预览</label><textarea id="as-cz-preview-text" style="min-height:180px"></textarea><div id="as-cz-preview-count" style="margin-top:4px;font-size:12px;color:var(--as-fg2)"></div></div>
+<div class="as-btns" id="as-cz-preview-btns" style="display:none"><button type="button" id="as-cz-save">保存压缩结果</button><button type="button" id="as-cz-cancel">取消（保留原总结）</button></div>
+<div class="as-field as-editor-field"><label>压缩提示词</label><textarea id="as-compress-prompt"></textarea><button type="button" class="as-bigbtn" data-target="as-compress-prompt" title="大窗编辑"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 14 L14 2 M14 8 V2 H8 M2 8 V14 H8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="as-btns">
+<button type="button" id="as-reset-compress">恢复默认</button>
+</div>
+<p class="as-hint">将所选条目的全部已保存总结一次性发送，包含已压缩内容；整体压缩后写回原条目。编辑正文后请先保存修改；压缩提示词离开输入框即自动保存。</p>
+</section>
+</div>
+<div id="as-view-arc" class="as-view">
+<section class="as-pane">
+<h5>操作</h5>
+<div class="as-main-btns">
+<button type="button" id="arc-run-auto">立即提取</button>
+<button type="button" id="arc-stop">停止</button><button type="button" id="arc-reload-data" title="读取已保存的最新记录，不重新提取">刷新记录</button>
+</div>
+<div id="arc-status" data-k="" role="status" aria-live="polite"></div>
+<h5>手动提取</h5>
+<div class="as-row">
+<label>起</label><input class="as-mini" id="arc-manual-s" type="number" min="0" placeholder="起">
+<label>~</label><input class="as-mini" id="arc-manual-e" type="number" min="0" placeholder="止">
+<button type="button" id="arc-run-manual" class="as-minibtn">提取</button>
+</div>
+</section>
+<section class="as-pane">
+<h5>状态</h5>
+<div class="as-grid2">
+<div class="as-field"><label>消息总数</label><input id="arc-total" type="text" readonly value="–"></div>
+<div class="as-field"><label>未提取</label><input id="arc-unsum" type="text" readonly value="–"></div>
+<div class="as-field"><label>已提取至</label><input id="arc-covered" type="text" readonly value="–"></div>
+<div class="as-field"><label>多少楼提取一次</label><input id="arc-chunk" type="number" min="3" max="500"></div>
+</div>
+<div class="as-field" hidden><input id="arc-depth" type="number" min="0" max="50"></div><p class="as-hint">脉络＋重要物品：同一个预设 system 条目，每轮读取 {{getvar::asArcInjection}}。位置在预设内调整；此处不再修改世界书。已有记录点「编辑」，修改后点保存。</p>
+<label class="as-chk2"><span class="as-chk-txt">自动提取</span><input type="checkbox" id="arc-auto"></label>
+<div class="as-btns">
+<button type="button" id="arc-save-cfg">立即保存</button>
+<button type="button" id="arc-rebuild">全楼重建</button>
+<button type="button" id="arc-clear">清空本聊天</button>
+</div>
+</section>
+<section class="as-pane">
+<h5>剧情脉络<span class="np-count" style="font-weight:400;color:var(--as-fg2);font-size:11px;margin-left:6px" id="arc-count-thread">0 条</span></h5>
+<div id="arc-thread-list" class="as-list"></div>
+<div class="as-addrow">
+<input type="text" id="arc-thread-add" placeholder="[时间] 事件，Enter 添加">
+<button type="button" id="arc-thread-addbtn">添加</button>
+</div>
+<div class="as-btns">
+<button type="button" id="arc-thread-save">保存脉络</button>
+<button type="button" id="arc-thread-clear">清空脉络</button>
+</div>
+</section>
+<section class="as-pane">
+<h5>重要物品<span class="np-count" style="font-weight:400;color:var(--as-fg2);font-size:11px;margin-left:6px" id="arc-count-items">0 件</span></h5>
+<div id="arc-items-list" class="as-list"></div>
+<div class="as-addrow">
+<input type="text" id="arc-items-add" placeholder="手动添加的物品会标 ★ 置顶保留">
+<button type="button" id="arc-items-addbtn">添加</button>
+</div>
+<div class="as-btns">
+<button type="button" id="arc-items-save">保存物品</button>
+<button type="button" id="arc-items-clear">清空物品</button>
+</div>
+</section>
+<section class="as-pane">
+<h5>API 设置</h5>
+<div class="as-field"><label>站点</label>
+<div class="as-siterow">
+<select id="arc-site-sel"></select>
+<button type="button" id="arc-site-add" title="新建站点">＋</button>
+<button type="button" id="arc-site-ren" title="改名">✎</button>
+<button type="button" id="arc-site-del" title="删除">🗑</button>
+</div>
+</div>
+<div class="as-field" id="arc-url-field"><label>API 地址</label><input id="arc-api-url" type="text" placeholder="https://api.example.com/v1"></div>
+<div class="as-field" id="arc-key-field"><label>API Key</label><input id="arc-api-key" type="password" placeholder="sk-..."></div>
+<div id="arc-vertex-fields" style="display:none">
+<p class="as-hint">使用酒馆已验证并保存的 Vertex AI 服务账号 JSON 密钥（Full 模式），无需重复粘贴。模型可在下方选择或手填。</p>
+<div class="as-grid2">
+<div class="as-field"><label>地区（留空跟随酒馆）</label><input id="arc-vertex-region" type="text" placeholder="global / us-central1"></div>
+<div class="as-field"><label>输出上限（tokens）</label><input id="arc-vertex-max-tokens" type="number" min="256" max="65536" value="8192"></div>
+</div>
+<p class="as-hint" id="arc-vertex-hint"></p>
+</div>
+<div class="as-field"><label>模型</label>
+<div class="as-row" style="flex-wrap:nowrap;">
+<select id="arc-model-sel" style="flex:1 1 0; min-width:0; width:auto;"><option value="">选择或手动输入…</option></select>
+<button type="button" id="arc-fetch-models" class="as-minibtn as-fetchbtn" title="拉取模型"><span class="as-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span></button>
+</div>
+<input id="arc-api-model" type="text" placeholder="gpt-4o-mini" style="display:none">
+</div>
+<div class="as-btns">
+<button type="button" id="arc-test">测试连接</button>
+</div>
+<p class="as-hint">站点与「叽叽总结」分区共用；本分区单独记选中的站点与模型。</p>
+</section>
+<section class="as-pane">
+<h5>提示词</h5>
+<div class="as-field as-editor-field"><label>统一提取提示词（自动 / 区间提取与重建 / 全楼重建）</label><textarea id="arc-prompt"></textarea><button type="button" class="as-bigbtn" data-target="arc-prompt" title="大窗编辑"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 14 L14 2 M14 8 V2 H8 M2 8 V14 H8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="as-btns">
+<button type="button" id="arc-reset-prompts">恢复默认</button>
+</div>
+<p class="as-hint">改完离开输入框即自动保存。</p>
+</section>
+</div>
+</div>
+</div>
