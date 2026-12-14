@@ -1,11 +1,11 @@
 {
-  "display_name": "叽叽手札",
+  "display_name": "咕叽手札",
   "loading_order": 50,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "fly6969321",
-  "version": "0.2.31",
+  "version": "0.2.32",
   "homePage": "https://github.com/fly6969321/jijishouzha"
 }

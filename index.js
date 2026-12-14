@@ -1,7 +1,7 @@
 import { boundWorldbook, readEntries, updateEntries } from './worldbook.js';
 
-const AS_VERSION = '0.2.31';
-const TAG = '[叽叽手札]';
+const AS_VERSION = '0.2.32';
+const TAG = '[咕叽手札]';
 const runtime = {};
 let tavo;
 const HOST_WIN = window;
@@ -514,6 +514,34 @@ function openPanel() {
     document.getElementById("as-panel")?.classList.add("show");
 }
 
+function mountExtensionEntry() {
+    if (document.getElementById("jijishouzha-entry")) return true;
+    const parent = document.getElementById("extensions_settings2") || document.getElementById("extensions_settings");
+    if (!parent) return false;
+    const entry = document.createElement("div");
+    entry.id = "jijishouzha-entry";
+    entry.className = "extension_settings guji-entry";
+    entry.innerHTML = `
+        <div class="inline-drawer">
+            <div class="inline-drawer-header interactable" role="button" tabindex="0" aria-controls="as-panel">
+                <b><span class="as-mark" aria-hidden="true"></span>咕叽手札 <small>v${AS_VERSION}</small></b>
+                <span class="as-chevron" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+                </span>
+            </div>
+        </div>`;
+    const header = entry.querySelector(".inline-drawer-header");
+    header.addEventListener("click", openPanel);
+    header.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            header.click();
+        }
+    });
+    parent.insertBefore(entry, parent.querySelector(":scope > .guji-entry"));
+    return true;
+}
+
 function mountWandItem() {
     const menu = document.getElementById("extensionsMenu");
     if (!menu) return false;
@@ -523,8 +551,8 @@ function mountWandItem() {
     item.className = "list-group-item flex-container flexGap5 interactable";
     item.setAttribute("role", "button");
     item.tabIndex = 0;
-    item.title = "打开叽叽手札";
-    item.innerHTML = '<i class="fa-fw fa-solid fa-book-open extensionsMenuExtensionButton" aria-hidden="true"></i><span>叽叽手札</span>';
+    item.title = "打开咕叽手札";
+    item.innerHTML = '<span class="as-mark extensionsMenuExtensionButton" aria-hidden="true"></span><span>咕叽手札</span>';
     item.addEventListener("click", openPanel);
     item.addEventListener("keydown", event => {
         if (event.key === "Enter" || event.key === " ") {
@@ -537,7 +565,7 @@ function mountWandItem() {
 }
 
 function toast(kind, message) {
-    if (window.toastr?.[kind]) window.toastr[kind](message, "叽叽手札");
+    if (window.toastr?.[kind]) window.toastr[kind](message, "咕叽手札");
     else (kind === "error" ? fail : log)(message);
 }
 function floorText(s, e) {
@@ -643,8 +671,12 @@ async function startAll() {
     startEntry(...host);
     installToasts();
     startPanel(...host);
-    if (!mountWandItem()) {
-        const observer = new MutationObserver(() => { if (mountWandItem()) observer.disconnect(); });
+    const mountEntries = () => {
+        const entry = mountExtensionEntry();
+        return mountWandItem() && entry;
+    };
+    if (!mountEntries()) {
+        const observer = new MutationObserver(() => { if (mountEntries()) observer.disconnect(); });
         observer.observe(document.body, { childList: true, subtree: true });
     }
     emit("chat:opened");
@@ -700,7 +732,7 @@ if (seen[id]) id = newSiteId();
 seen[id] = 1;
 profiles.push({
 id,
-name: String(p && p.name || "站点 " + (i + 1)),
+name: String(p && p.name || "站点 " + (i + 1)).replace(/^叽{2}总结$/, "咕叽总结"),
 provider: p && p.provider === "vertexai" ? "vertexai" : "openai",
 endpoint: p && p.provider === "vertexai" ? VERTEX_GENERATE_PATH : String(p && p.endpoint || "").trim(),
 apiKey: p && p.provider === "vertexai" ? "" : String(p && p.apiKey || ""),
@@ -804,7 +836,7 @@ var oldKey = String(old && old.apiKey || "");
 if (oldUrl && !siteByEndpoint(oldUrl, oldKey)) {
 built.profiles.push({
 id: newSiteId(),
-name: "叽叽总结",
+name: "咕叽总结",
 endpoint: oldUrl,
 apiKey: oldKey,
 model: String(old && old.apiModel || ""),
