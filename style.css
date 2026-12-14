@@ -456,7 +456,7 @@ body:has(#as-panel[data-theme="day"]) #as-big-overlay {
 }
 #as-panel-head {
   position:relative; isolation:isolate; flex-shrink:0;
-  padding:15px 15px 15px 26px; min-height:63px;
+  padding:8px 15px 10px 26px; min-height:63px;
   border-bottom:1px solid var(--as-cover-edge);
   color:var(--as-cover-ink);
   background-color:var(--as-cover);
@@ -473,7 +473,11 @@ body:has(#as-panel[data-theme="day"]) #as-big-overlay {
   background:linear-gradient(90deg,#fff1,transparent 40%),var(--as-ribbon);
   clip-path:polygon(0 0,100% 0,100% 100%,50% 79%,0 100%); pointer-events:none;
 }
-#as-panel .as-cover-title { display:inline-flex; align-items:center; gap:8px; min-width:0; }
+#as-panel .as-cover-title {
+  display:inline-grid; grid-template-columns:auto auto; align-items:center;
+  gap:2px 8px; min-width:0;
+}
+#as-panel-head .as-mark { grid-row:1 / 3; }
 #as-panel .as-cover-title strong {
   color:var(--as-cover-ink); font:600 26px/1.18 var(--as-title-type); letter-spacing:.09em;
 }
@@ -685,13 +689,13 @@ body:has(#as-panel[data-theme="day"]) #as-big-overlay {
 @media(max-width:720px){
   #as-panel-body {padding:9px 10px 12px 12px;}
   #as-panel .as-pane {padding:10px 12px 12px;}
-  #as-panel-head {min-height:56px;padding:12px 11px 12px 21px;}
+  #as-panel-head {min-height:56px;padding:6px 11px 8px 21px;}
   #as-panel .as-cover-title strong {font-size:23px;}
 }
 @media(max-width:390px){
   #as-panel-head::before {right:109px; width:8px; height:17px;}
   #as-panel .as-mini {width:48px !important;}
-  #as-panel .as-cover-title {gap:5px;}
+  #as-panel .as-cover-title {column-gap:5px;}
   #as-panel .as-vtab {gap:5px;}
 }
 @media(prefers-reduced-motion:reduce){
@@ -779,13 +783,9 @@ body:has(#as-panel[data-theme="day"]) #as-big-overlay {
     pointer-events: none;
 }
 #jijishouzha-wand .as-mark::before { width: 22px; height: 22px; }
-#as-panel-head .as-mark::before { width: 28px; height: 28px; }
+#as-panel-head .as-mark::before { width: 42px; height: 42px; }
 @media (max-width: 380px) {
-    #as-panel-head .as-mark::before { width: 24px; height: 24px; }
     #as-panel .as-cover-title strong { font-size: 20px; }
-}
-@media (max-width: 340px) {
-    #as-panel-head .as-cover-title small { display: none; }
 }
 #jijishouzha-entry { margin-bottom: 6px !important; }
 #jijishouzha-entry .inline-drawer-header {
