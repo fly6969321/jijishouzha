@@ -1,6 +1,6 @@
 import { boundWorldbook, readEntries, updateEntries } from './worldbook.js';
 
-const AS_VERSION = '0.2.33';
+const AS_VERSION = '0.2.34';
 const TAG = '[咕叽手札]';
 const runtime = {};
 let tavo;
@@ -657,7 +657,7 @@ if (r && r.ok !== false) toast("success", "脉络已重建");
 async function startAll() {
     if (document.getElementById("jijishouzha-root")) return;
     if (document.getElementById("as-panel")) throw new Error("请先停用旧版小记总结或拾页手记脚本，再刷新页面");
-    const response = await fetch(new URL("./panel.html", import.meta.url));
+    const response = await fetch(new URL("./panel.html?v=" + AS_VERSION, import.meta.url));
     if (!response.ok) throw new Error("无法加载面板（HTTP " + response.status + "）");
     const html = await response.text();
     const root = document.createElement("div");
@@ -4131,7 +4131,10 @@ var theme = t || saved || "day";
 if (p) p.setAttribute("data-theme", theme);
 if (b) b.setAttribute("data-theme", theme);
 var btn = $("as-theme");
-if (btn) btn.textContent = theme === "day" ? "☀️" : "🌙";
+if (btn) {
+btn.title = theme === "day" ? "切换到夜间模式" : "切换到日间模式";
+btn.setAttribute("aria-label", btn.title);
+}
 return theme;
 }
 try {
@@ -4407,6 +4410,8 @@ dragging = false;
 if (moved) return;
 ev.preventDefault();
 var swallow = function(e) {
+// 拦住浮标松手后的合成点击，保留紧接着点在面板上的操作。
+if ($("as-panel").contains(e.target)) return;
 e.stopPropagation();
 e.preventDefault();
 };
@@ -4619,6 +4624,7 @@ var lbl = btn.closest(".as-field").querySelector("label");
 var title = lbl ? lbl.textContent : "大窗编辑";
 overlayEl = document.createElement("div");
 overlayEl.id = "as-big-overlay";
+overlayEl.dataset.theme = $("as-panel").dataset.theme;
 overlayEl.innerHTML = '<div id="as-big-box"><h6 id="as-big-title">' + title + "</h6>" + '<textarea id="as-big-ta"></textarea>' + '<div class="as-row"><button type="button" id="as-big-cancel">取消</button>' + '<button type="button" id="as-big-ok">确定</button></div></div>';
 document.body.appendChild(overlayEl);
 unkeepBig = asKeepFixed(overlayEl);
@@ -4652,11 +4658,11 @@ if (!btn) return;
 runtime.applyBallVis = function(on) {
 var ball = $("as-ball");
 if (ball) ball.style.display = on === false ? "none" : "";
-btn.textContent = on === false ? "🚫" : "📌";
+btn.setAttribute("aria-pressed", String(on !== false));
 btn.title = on === false ? "悬浮球已隐藏（点击显示）" : "悬浮球显示中（点击隐藏）";
 };
 btn.addEventListener("click", function() {
-var cur = btn.textContent !== "🚫";
+var cur = btn.getAttribute("aria-pressed") !== "false";
 var next = !cur;
 runtime.applyBallVis(next);
 if (app && app.saveConfig) app.saveConfig({
