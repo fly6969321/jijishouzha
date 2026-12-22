@@ -1,6 +1,6 @@
 import { boundWorldbook, readEntries, updateEntries } from './worldbook.js';
 
-const AS_VERSION = '0.2.34';
+const AS_VERSION = '0.2.35';
 const TAG = '[咕叽手札]';
 const runtime = {};
 let tavo;
@@ -208,6 +208,7 @@ function checkScope(scope) {
     throw new Error("聊天已切换，操作已停止");
   }
   if (scope.stopped && scope.stopped()) throw new Error("操作已停止");
+  if (scope.checkMessages) scope.checkMessages(c.chat);
 }
 async function checkBook(scope, book) {
   checkScope(scope);
@@ -297,6 +298,7 @@ hidden: !!(m && m.is_system),
 speakerName: m && m.name || "",
 name: m && m.name || "",
 characterId: null,
+swipe: m?.swipe_id ?? 0,
 sendDate: m && m.send_date
 };
 }
@@ -1455,6 +1457,20 @@ var s = String(m.plainText || m.content || "");
 s = s.replace(/<!--[\s\S]*?-->/g, "");
 return s.trim();
 }
+// Bind a request to its source floors only. Visibility changes and new replies
+// beyond the range do not invalidate it. Recheck inside queued writes as well.
+function withSource(scope, messages, clean) {
+  return { ...scope, checkMessages(rows) {
+    for (const old of messages) {
+      const row = rows?.[old.index];
+      const now = row && toTavoMsg(row, old.index);
+      if (!now || now.swipe !== old.swipe || now.role !== old.role ||
+          now.speakerName !== old.speakerName || clean(now) !== clean(old)) {
+        throw new Error("原楼层已变化，请重新选择范围后再试");
+      }
+    }
+  } };
+}
 function buildBlock(messages, chat) {
 var lines = [];
 messages.forEach(function(m) {
@@ -2046,8 +2062,9 @@ function asStructureBad(text) {
   });
   return ok ? "" : "缺少「[时间、地点]：情节」格式的条目";
 }
-function asSummarizeValid(block, owner, sources) {
+function asSummarizeValid(block, owner, sources, scope) {
 function once(n) {
+checkScope(scope);
 return callChatCompletion(block).then(function(raw) {
 var res = asCheckModelText(raw, sources);
 var badWhy = res.bad || asStructureBad(res.text);
@@ -2081,8 +2098,9 @@ return true;
 });
 return bad;
 }
-function asArcCallValid(ctxText) {
+function asArcCallValid(ctxText, scope) {
 function once(n) {
+checkScope(scope);
 return arcCallApi(ctxText).then(function(out) {
 var bad = asBadArcOut(out);
 if (!bad) return out;
@@ -2489,9 +2507,11 @@ async function summarizeChunk(s, e, type, chat, scope) {
   checkScope(scope);
   var block = buildBlock(msgs, chat);
   if (!block || msgs.length !== e - s + 1) throw new Error("楼层范围已变化，请重新选择");
-  var summary = await asSummarizeValid(block, state, msgs.map(cleanMessageText));
-  await checkBook(scope, lb.id);
-  await writeSummaryEntry(lb.id, type, chatName(chat), s, e, summary, scope);
+  var source = withSource(scope, msgs, cleanMessageText);
+  var summary = await asSummarizeValid(block, state, msgs.map(cleanMessageText), source);
+  await checkBook(source, lb.id);
+  await writeSummaryEntry(lb.id, type, chatName(chat), s, e, summary, source);
+  checkScope(source);
   await checkBook(scope, lb.id);
   await clearFail(type, s, e, scope);
   var prog = await loadProgress();
@@ -2499,6 +2519,7 @@ async function summarizeChunk(s, e, type, chat, scope) {
   prog[k] = Math.max(e, parseInt(prog[k], 10) >= 0 ? parseInt(prog[k], 10) : -1);
   await saveProgress(prog, scope);
   await checkBook(scope, lb.id);
+  checkScope(source);
   var hidden = await hideRange(s, e, scope);
   return { s: s, e: e, hidden: hidden, summaryLength: summary.length };
 }
@@ -2892,11 +2913,12 @@ var actual = await tavo.variable.get(name, "chat");
 await arcGuard(id);
 if (JSON.stringify(actual) !== JSON.stringify(value)) throw new Error("变量保存校验失败：" + name);
 }
-async function arcCommit(id, full, entries) {
+async function arcCommit(id, full, entries, scope) {
 var current = await arcBookGet(id);
 if (current.revision !== full.revision) throw new Error("脉络数据已更新，请刷新后重试");
 var oldText = await tavo.variable.get(ARC_INJECTION, "chat");
 await arcGuard(id);
+checkScope(scope);
 var next = {
 chatId: full.chatId,
 entries,
@@ -3235,7 +3257,7 @@ return arcParse(out);
 });
 });
 }
-function arcWriteChunk(lbId, chatName, s, e, nodes, items) {
+function arcWriteChunk(lbId, chatName, s, e, nodes, items, scope) {
 var depth = arcState.cfgCache && arcState.cfgCache.injectDepth;
 if (depth == null) depth = 4;
 return Promise.resolve().then(function() {
@@ -3312,7 +3334,7 @@ s,
 e
 } ]));
 var merged = keep.concat([ threadEntry, itemsEntry ]);
-return arcCommit(lbId, full, merged, null);
+return arcCommit(lbId, full, merged, scope);
 }).then(function(ok) {
 invalidateArcScan(lbId);
 return ok;
@@ -3378,9 +3400,10 @@ if (msgs.length !== e - s + 1) throw new Error("读取期间楼层已变化，�
 var block = arcBuildBlock(msgs, chat);
 if (!block) throw new Error("第 " + (s + FLOOR_BASE) + "–" + (e + FLOOR_BASE) + " 楼没有消息");
 var ctx = arcContextText(opt.nodes || [], opt.items || [], !!opt.rebuild);
-return asArcCallValid(ctx + "\n\n" + block).then(function(out) {
-if (arcState.aborted) throw new Error("提取已停止");
-return arcWriteChunk(lb.id, name, s, e, out.thread, out.items).then(function() {
+var source = withSource(scope, msgs, arcCleanMessageText);
+return asArcCallValid(ctx + "\n\n" + block, source).then(function(out) {
+checkScope(source);
+return arcWriteChunk(lb.id, name, s, e, out.thread, out.items, source).then(function() {
 return clearFail("arc", s, e, scope);
 }).then(function() {
 return {
