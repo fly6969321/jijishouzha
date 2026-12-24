@@ -14,6 +14,7 @@ function fixture() {
         pickLorebook:async()=> 'book', arcContextText:()=>'', arcBookGet:async()=>({revision:0}),
         cleanMessageText:m=>m.content, arcCleanMessageText:m=>m.content, asCheckModelText:text=>({text}),
         asStructureBad:()=>'', asBadArcOut:()=>'', asRetryableError:()=>true, AS_TRIES:3, asDelay:async()=>{},
+        asApiTag:()=>'st:first|a', arcApiTag:()=>'st:first|a',
         clearFail:async()=>{}, loadProgress:async()=>({}), saveProgress:async()=>{},
         writeSummaryEntry:async()=>events.push('summary'), hideRange:async()=>events.push('hidden'),
         arcWriteChunk:async()=>events.push('arc'),
@@ -52,5 +53,13 @@ for (const arc of [false,true]) {
         f.asDelay=async()=>{f.state.aborted=f.arcState.aborted=true};
         await assert.rejects(f.run(arc),/停止/);
         assert.equal(calls,1);
+    });
+    test(label+'重试间隙换站时不会把正文发给新站点',async()=>{
+        const f=fixture(); let calls=0;
+        f.callChatCompletion=f.arcCallApi=async()=>{calls++;throw Error('HTTP 503')};
+        f.asDelay=async()=>{f.asApiTag=f.arcApiTag=()=>'st:second|a'};
+        await assert.rejects(f.run(arc),/站点或模型已切换/);
+        assert.equal(calls,1);
+        assert.deepEqual(f.events,[]);
     });
 }

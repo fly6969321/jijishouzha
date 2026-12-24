@@ -221,7 +221,7 @@
   padding:6px 9px; margin:0; box-shadow:none;
 }
 #as-panel :is(input,textarea)::placeholder, .arc-edit-dialog textarea::placeholder { color:var(--as-dim); opacity:1; }
-#as-panel select option { background:var(--as-field); color:var(--as-fg); }
+#as-panel select :is(option,optgroup) { background:var(--as-field); color:var(--as-fg); }
 /* 酒馆主题可能重置下拉框。保留原生选择操作，边框和箭头跟随纸本配色。 */
 #jijishouzha-root #as-panel select {
   -webkit-appearance:none !important;
@@ -281,7 +281,14 @@
   width:30px; height:30px; padding:0;
 }
 #as-panel .as-siterow button::before { width:15px; height:15px; }
-#as-panel .as-row .as-fetchbtn { background:transparent; border-color:transparent; }
+#as-panel .as-row .as-fetchbtn { width:auto; gap:4px; padding:0 7px; }
+#as-panel .as-pane .as-site-refresh {
+  order:1; flex:none; padding:3px 5px; margin:0; border:none; box-shadow:none;
+  background:transparent; color:var(--as-accent); cursor:pointer; border-radius:7px;
+}
+#as-panel .as-site-refresh:hover { background:var(--as-btn); }
+#as-panel :is(#as-api-model,#arc-api-model) { margin-top:5px; }
+#as-panel :is(#as-api-status,#arc-api-status) { overflow-wrap:anywhere; }
 #as-panel .as-fetchbtn.spinning { opacity:.55; pointer-events:none; }
 #as-panel .as-fetchbtn .as-ico { display:flex; }
 #as-panel .as-fetchbtn.spinning .as-ico { animation:as-rotate .9s linear infinite; }

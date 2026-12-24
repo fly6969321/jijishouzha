@@ -1,6 +1,7 @@
 import { boundWorldbook, readEntries, updateEntries } from './worldbook.js';
+import { isTavernSite, loadTavernSites, getTavernModels, requestTavern, tavernIssue } from './tavern.js';
 
-const AS_VERSION = '0.2.35';
+const AS_VERSION = '0.2.36';
 const TAG = '[咕叽手札]';
 const runtime = {};
 let tavo;
@@ -835,7 +836,7 @@ return null;
 }).then(function(old) {
 var oldUrl = String(old && old.apiUrl || "").trim();
 var oldKey = String(old && old.apiKey || "");
-if (oldUrl && !siteByEndpoint(oldUrl, oldKey)) {
+if (oldUrl && !isTavernSite(old.siteId) && !siteByEndpoint(oldUrl, oldKey)) {
 built.profiles.push({
 id: newSiteId(),
 name: "咕叽总结",
@@ -871,7 +872,7 @@ return tavo.variable.get(CFG_KEY, "global");
 return null;
 }).then(function(c) {
 if (!c || typeof c !== "object") return;
-if (c.siteId && siteById(c.siteId)) return;
+if (isTavernSite(c.siteId) || (c.siteId && siteById(c.siteId))) return;
 var hit = siteByEndpoint(c.apiUrl, c.apiKey);
 if (!hit) return;
 c.siteId = hit.id;
@@ -886,7 +887,7 @@ return tavo.variable.get("asArcCfg", "global");
 return null;
 }).then(function(c) {
 if (!c || typeof c !== "object") return;
-if (c.siteId && siteById(c.siteId)) return;
+if (isTavernSite(c.siteId) || (c.siteId && siteById(c.siteId))) return;
 var hit = siteByEndpoint(c.apiUrl, c.apiKey);
 if (!hit) return;
 c.siteId = hit.id;
@@ -897,7 +898,8 @@ return tavo.variable.set("asArcCfg", c, "global");
 return Promise.all(jobs).catch(function() {});
 }
 function listSites() {
-return ensureSites().then(function() {
+return ensureSites().then(async function() {
+var tavern = await loadTavernSites(ctx());
 var s = sitesCache || normalizeSites(null);
 return (s.profiles || []).map(function(p) {
 return {
@@ -911,7 +913,7 @@ apiKey: p.apiKey,
 model: p.model,
 models: (p.models || []).slice()
 };
-});
+}).concat(tavern);
 });
 }
 function addSite(name) {
@@ -995,6 +997,24 @@ var n = parseInt(v, 10);
 if (isNaN(n)) return def;
 return Math.max(min, Math.min(max, n));
 }
+// The two panes share connection definitions, but never the selected model
+// on a Tavern connection. Keep only the opaque site reference and model IDs.
+function apiConfig(c) {
+    const siteId = String(c.siteId || "");
+    const tavernModels = c.tavernModels || {};
+    if (isTavernSite(siteId)) {
+        const apiModel = String(c.apiModel ?? tavernModels[siteId] ?? "").trim();
+        return { siteId, tavernModels, provider:"tavern", apiModel, apiUrl:"", apiKey:"" };
+    }
+    const site = siteId ? siteById(siteId) : null;
+    const vertex = site?.provider === "vertexai";
+    return {
+        siteId, tavernModels, provider:vertex ? "vertexai" : "openai",
+        apiUrl:vertex ? VERTEX_GENERATE_PATH : site?.endpoint || String(c.apiUrl || "").trim(),
+        apiKey:vertex ? "" : site?.endpoint ? site.apiKey : String(c.apiKey || "").trim(),
+        apiModel:String(c.apiModel || "").trim() || site?.model || (vertex ? vertexHostSettings().model : "gpt-4o-mini")
+    };
+}
 function readConfig() {
 var c = null;
 if (state.cfgCache && typeof state.cfgCache === "object") {
@@ -1009,24 +1029,10 @@ try {
 Object.assign(c, tavo.plugin.config.all() || {});
 } catch (e) {}
 }
-var site = c.siteId ? siteById(c.siteId) : null;
-var url = site && site.endpoint ? site.endpoint : String(c.apiUrl || "").trim();
-var key = site && site.endpoint ? site.apiKey : String(c.apiKey || "").trim();
-var model = String(c.apiModel || "").trim() || site && site.model || "";
-var vertex = site && site.provider === "vertexai";
-if (vertex) {
-url = VERTEX_GENERATE_PATH;
-key = "";
-if (!model) model = vertexHostSettings().model;
-}
 return {
 autoSummarize: c.autoSummarize !== false,
 summaryType: c.summaryType === "large" ? "large" : "small",
-siteId: String(c.siteId || ""),
-apiUrl: url,
-apiKey: key,
-provider: vertex ? "vertexai" : "openai",
-apiModel: model || (vertex ? "" : "gpt-4o-mini"),
+...apiConfig(c),
 smallChunkSize: clampInt(c.smallChunkSize, 3, 100, 10),
 largeChunkSize: clampInt(c.largeChunkSize, 3, 500, 30),
 reserveCount: clampInt(c.reserveCount, 0, 50, 2),
@@ -1042,11 +1048,12 @@ return resolveApiConfig(readConfig(), override);
 function saveConfig(cfg) {
 return readyConfig().then(function() {
 var old = readConfig();
-var keys = [ "autoSummarize", "summaryType", "siteId", "apiUrl", "apiKey", "apiModel", "smallChunkSize", "largeChunkSize", "reserveCount", "breakArmorPrompt", "summaryPrompt", "compressPrompt", "showBall" ];
+var keys = [ "autoSummarize", "summaryType", "siteId", "tavernModels", "apiUrl", "apiKey", "apiModel", "smallChunkSize", "largeChunkSize", "reserveCount", "breakArmorPrompt", "summaryPrompt", "compressPrompt", "showBall" ];
 var clean = {};
 keys.forEach(function(k) {
 if (cfg[k] !== undefined) clean[k] = cfg[k]; else if (old[k] !== undefined) clean[k] = old[k];
 });
+if (isTavernSite(clean.siteId)) clean.apiUrl = clean.apiKey = "";
 return Promise.resolve(tavo.variable.set(CFG_KEY, clean, "global")).then(function(ok) {
 if (ok === false) throw new Error("设置保存失败，请重试");
 state.cfgCache = clean;
@@ -1143,6 +1150,10 @@ function resolveApiConfig(base, override) {
 var cfg = Object.assign({}, base);
 override = override || {};
 if (override.siteId) cfg.siteId = String(override.siteId);
+if (isTavernSite(cfg.siteId)) {
+    const selected = cfg.siteId === base.siteId ? base.apiModel : base.tavernModels?.[cfg.siteId];
+    return apiConfig({siteId:cfg.siteId, apiModel:override.apiModel ?? selected});
+}
 var site = cfg.siteId ? siteById(cfg.siteId) : null;
 if (site) {
 cfg.provider = site.provider || "openai";
@@ -1290,11 +1301,48 @@ if (owner === state) notify(); else notifyArc();
 });
 }
 
+async function tavernComplete(cfg, messages, owner, test = false) {
+    if (owner.aborted) throw Error("操作已停止");
+    const ctrl = new AbortController();
+    owner.abortCtrl = ctrl;
+    const timer = setTimeout(() => ctrl.abort(), test ? 30000 : 180000);
+    try {
+        const text = await requestTavern(ctx, cfg, messages, ctrl.signal, test);
+        const current = owner === state ? readConfig() : arcNormalizeCfg(arcState.cfgCache);
+        if (!test && (current.siteId !== cfg.siteId || current.apiModel !== cfg.apiModel)) {
+            throw Error("站点或模型已切换，旧结果未保存");
+        }
+        return text;
+    } catch (error) {
+        if (owner.aborted) throw Error("操作已停止");
+        if (ctrl.signal.aborted) throw Error("酒馆站点请求超时");
+        throw error;
+    } finally {
+        clearTimeout(timer);
+        if (owner.abortCtrl === ctrl) owner.abortCtrl = null;
+    }
+}
+async function testTavern(cfg, owner) {
+    if (owner.busy) throw Error("正在处理任务，请稍后再测试");
+    owner.busy = true;
+    owner.aborted = false;
+    const update = owner === state ? notify : notifyArc;
+    update();
+    try {
+        await tavernComplete(cfg, [{role:"user", content:"Reply with OK."}], owner, true);
+        return {ok:true, models:[cfg.apiModel]};
+    } finally {
+        owner.busy = false;
+        owner.aborted = false;
+        update();
+    }
+}
 function callChatCompletion(blockText, opt) {
 var cfg = readConfig();
 var url = buildChatUrl(cfg.apiUrl);
-if (!url) throw new Error("未配置 API 地址（面板 → API 设置）");
 var systemText = opt && typeof opt.systemText === "string" ? opt.systemText : (cfg.breakArmorPrompt ? cfg.breakArmorPrompt + "\n\n" : "") + (cfg.summaryPrompt || "");
+if (isTavernSite(cfg.siteId)) return tavernComplete(cfg, [{role:"system", content:systemText}, {role:"user", content:blockText}], state);
+if (!url) throw new Error("未配置 API 地址（面板 → API 设置）");
 if (isVertexConfig(cfg)) return vertexComplete(cfg, [{ role: "system", content: systemText }, { role: "user", content: blockText }], state, opt);
 var body = {
 model: cfg.apiModel,
@@ -1348,6 +1396,7 @@ return parseModels(text);
 function testApi(override) {
 return readyConfig().then(function() {
 var cfg = effectiveCfg(override);
+if (isTavernSite(cfg.siteId)) return testTavern(cfg, state);
 if (isVertexConfig(cfg)) return testVertexApi(cfg, state);
 return probeModels(override).then(function(models) { return { ok: true, models: models }; });
 });
@@ -1355,6 +1404,7 @@ return probeModels(override).then(function(models) { return { ok: true, models: 
 function fetchModels(override) {
 return readyConfig().then(function() {
 var cfg = effectiveCfg(override);
+if (isTavernSite(cfg.siteId)) return getTavernModels(ctx, cfg.siteId, override?.signal ?? AbortSignal.timeout(30000));
 if (isVertexConfig(cfg)) return { ok: true, models: vertexHostModels(), source: "sillytavern" };
 return probeModels(override).then(function(models) { return { ok: true, models: models }; });
 });
@@ -2063,8 +2113,10 @@ function asStructureBad(text) {
   return ok ? "" : "缺少「[时间、地点]：情节」格式的条目";
 }
 function asSummarizeValid(block, owner, sources, scope) {
+const selected = asApiTag();
 function once(n) {
 checkScope(scope);
+if (n && asApiTag() !== selected) throw Error("站点或模型已切换，已停止重试");
 return callChatCompletion(block).then(function(raw) {
 var res = asCheckModelText(raw, sources);
 var badWhy = res.bad || asStructureBad(res.text);
@@ -2099,8 +2151,10 @@ return true;
 return bad;
 }
 function asArcCallValid(ctxText, scope) {
+const selected = arcApiTag();
 function once(n) {
 checkScope(scope);
+if (n && arcApiTag() !== selected) throw Error("站点或模型已切换，已停止重试");
 return arcCallApi(ctxText).then(function(out) {
 var bad = asBadArcOut(out);
 if (!bad) return out;
@@ -2144,11 +2198,11 @@ body: stripBlockHeader(text)
 }
 function asApiTag() {
 var c = readConfig();
-return String(c.apiUrl || "") + "|" + String(c.apiModel || "");
+return (isTavernSite(c.siteId) ? c.siteId : String(c.apiUrl || "")) + "|" + String(c.apiModel || "");
 }
 function arcApiTag() {
 var c = arcNormalizeCfg(arcState.cfgCache);
-return String(c.apiUrl || "") + "|" + String(c.apiModel || "");
+return (isTavernSite(c.siteId) ? c.siteId : String(c.apiUrl || "")) + "|" + String(c.apiModel || "");
 }
 function loadFails(tag) {
 return Promise.resolve().then(function() {
@@ -2578,7 +2632,9 @@ if (!cfg.autoSummarize) return Promise.resolve({
 ok: false,
 reason: "disabled"
 });
-if (!cfg.apiUrl) return Promise.resolve({
+const siteError = tavernIssue(ctx(), cfg);
+if (siteError) return Promise.resolve({ok:false, error:siteError});
+if (!cfg.apiUrl && !isTavernSite(cfg.siteId)) return Promise.resolve({
 ok: false,
 reason: "no-api"
 });
@@ -2803,7 +2859,7 @@ function compressPreview(identifier, onProgress, expected) {
       var content = String(target.content || "");
       if (!stripBlockMarkers(content)) throw new Error("该条目没有可压缩的总结正文");
       var cfg = readConfig();
-      if (!cfg.apiUrl) throw new Error("未配置 API 地址（面板 → API 设置）");
+      if (!cfg.apiUrl && !isTavernSite(cfg.siteId)) throw new Error("未配置 API 地址（面板 → API 设置）");
       if (state.aborted) throw new Error("二次压缩已停止，原总结未修改");
       var key = String(target.comment || target.name || label);
       var ranges = mergeRanges(parseBlocks(content));
@@ -2969,22 +3025,8 @@ return Math.max(min, Math.min(max, n));
 }
 function arcNormalizeCfg(c) {
 var o = c && typeof c === "object" ? c : {};
-var site = o.siteId ? siteById(o.siteId) : null;
-var url = site && site.endpoint ? site.endpoint : String(o.apiUrl || "").trim();
-var key = site && site.endpoint ? site.apiKey : String(o.apiKey || "").trim();
-var model = String(o.apiModel || "").trim() || site && site.model || "";
-var vertex = site && site.provider === "vertexai";
-if (vertex) {
-url = VERTEX_GENERATE_PATH;
-key = "";
-if (!model) model = vertexHostSettings().model;
-}
 return {
-siteId: String(o.siteId || ""),
-apiUrl: url,
-apiKey: key,
-provider: vertex ? "vertexai" : "openai",
-apiModel: model || (vertex ? "" : "gpt-4o-mini"),
+...apiConfig(o),
 chunkSize: clampArcInt(o.chunkSize, 3, 500, 30),
 reserveCount: 0,
 injectDepth: clampArcInt(o.injectDepth, 0, 50, 4),
@@ -3217,8 +3259,9 @@ return L.join("\n");
 function arcCallApi(ctxText) {
 return loadArcCfg().then(function(cfg) {
 var url = buildChatUrl(cfg.apiUrl);
-if (!url) throw new Error("未配置脉络提取 API 地址（右分区 → API 设置）");
 var sys = cfg.prompt && cfg.prompt.trim() || DEFAULT_ARC_PROMPT;
+if (isTavernSite(cfg.siteId)) return tavernComplete(cfg, [{role:"system", content:sys}, {role:"user", content:ctxText}], arcState).then(arcParse);
+if (!url) throw new Error("未配置脉络提取 API 地址（右分区 → API 设置）");
 if (isVertexConfig(cfg)) return vertexComplete(cfg, [{ role: "system", content: sys }, { role: "user", content: ctxText }], arcState).then(arcParse);
 var headers = {
 "Content-Type": "application/json",
@@ -3426,7 +3469,12 @@ reason: "busy"
 });
 arcState.busy = true;
 return loadArcCfg().then(function(cfg) {
-if (!cfg.apiUrl) {
+const siteError = tavernIssue(ctx(), cfg);
+if (siteError) {
+    arcState.busy = false;
+    return {ok:false, error:siteError};
+}
+if (!cfg.apiUrl && !isTavernSite(cfg.siteId)) {
 arcState.busy = false;
 return {
 ok: false,
@@ -3734,6 +3782,7 @@ return parseModels(text);
 function arcTestApi(override) {
 return loadArcCfg().then(function(base) {
 var cfg = resolveApiConfig(base, override);
+if (isTavernSite(cfg.siteId)) return testTavern(cfg, arcState);
 if (isVertexConfig(cfg)) return testVertexApi(cfg, arcState);
 return arcProbeModels(override).then(function(models) { return { ok: true, models: models }; });
 });
@@ -3741,6 +3790,7 @@ return arcProbeModels(override).then(function(models) { return { ok: true, model
 function arcFetchModels(override) {
 return loadArcCfg().then(function(base) {
 var cfg = resolveApiConfig(base, override);
+if (isTavernSite(cfg.siteId)) return getTavernModels(ctx, cfg.siteId, override?.signal ?? AbortSignal.timeout(30000));
 if (isVertexConfig(cfg)) return { ok: true, models: vertexHostModels(), source: "sillytavern" };
 return arcProbeModels(override).then(function(models) { return { ok: true, models: models }; });
 });
@@ -4041,7 +4091,8 @@ if (!state.busy) reconcile();
 }, 2e4);
 } catch (e) {}
 try {
-ensureSites();
+// Load proxy presets before automatic jobs, including when the panel stays closed.
+listSites().catch(warn);
 } catch (e) {}
 scheduleReconcile(2e3);
 try {
@@ -4213,26 +4264,7 @@ $("as-large-end").value = st.largeEnd >= 0 ? "至第 " + (st.largeEnd + FB) + " 
 var cfg = st.config;
 if (runtime.applyBallVis) runtime.applyBallVis(cfg.showBall !== false);
 if (!formFilled) {
-$("as-api-url").value = cfg.apiUrl || "";
-$("as-api-key").value = cfg.apiKey || "";
-$("as-api-model").value = cfg.apiModel || "";
-var sel0 = $("as-model-sel");
-if (cfg.apiModel && sel0) {
-var has = false;
-for (var i = 0; i < sel0.options.length; i++) {
-if (sel0.options[i].value === cfg.apiModel) {
-has = true;
-break;
-}
-}
-if (!has) {
-var o0 = document.createElement("option");
-o0.value = cfg.apiModel;
-o0.textContent = cfg.apiModel;
-sel0.appendChild(o0);
-}
-sel0.value = cfg.apiModel;
-}
+initApiForm("as", cfg);
 $("as-small-chunk").value = cfg.smallChunkSize;
 $("as-large-chunk").value = cfg.largeChunkSize;
 $("as-reserve").value = cfg.reserveCount;
@@ -4285,6 +4317,7 @@ refresh();
 }, 300);
 }
 function openPanel() {
+for (const key of ["as","arc"]) apiStatus(key, "");
 formFilled = false;
 var p = $("as-panel");
 if (p) p.classList.add("show");
@@ -4382,10 +4415,7 @@ function collectForm() {
 return {
 autoSummarize: $("as-auto-on").checked,
 summaryType: currentType(),
-siteId: pickedSite.as || "",
-apiUrl: $("as-api-url").value.trim(),
-apiKey: $("as-api-key").value.trim(),
-apiModel: $("as-api-model").value.trim(),
+...collectApi("as"),
 smallChunkSize: $("as-small-chunk").value,
 largeChunkSize: $("as-large-chunk").value,
 reserveCount: $("as-reserve").value,
@@ -4526,88 +4556,8 @@ refresh();
 });
 });
 }, function() {
-$("as-test").addEventListener("click", function() {
-setStatus("测试连接中…");
-var ov = {
-siteId: pickedSite.as || "",
-apiUrl: $("as-api-url").value.trim(),
-apiKey: $("as-api-key").value.trim(),
-apiModel: $("as-api-model").value.trim()
-};
-app.testApi(ov).then(function(r) {
-if (r && r.ok) {
-var names = r.models && r.models.length ? "，模型：" + r.models.slice(0, 5).join(" / ") : "";
-setStatus("连接成功" + names, "ok");
-} else setStatus("连接失败", "err");
-}).catch(function(e) {
-setStatus(e.message || String(e), "err");
-});
-});
-}, function() {
-var fbtn = $("as-fetch-models");
-fbtn.addEventListener("click", function() {
-var requestSiteId = pickedSite.as;
-setStatus("拉取模型中…");
-var ov = {
-siteId: pickedSite.as || "",
-apiUrl: $("as-api-url").value.trim(),
-apiKey: $("as-api-key").value.trim(),
-apiModel: $("as-api-model").value.trim()
-};
-fbtn.disabled = true;
-fbtn.classList.add("spinning");
-app.fetchModels(ov).then(function(r) {
-var models = r && Array.isArray(r.models) ? r.models : [];
-var origin = siteObj(requestSiteId);
-if (origin) origin.models = models.slice();
-return app.updateSite(requestSiteId, {
-models
-}).then(function() {
-if (pickedSite.as !== requestSiteId) return;
-renderSiteModels("as");
-setStatus(models.length ? (r && r.source === "sillytavern" ? "已同步酒馆模型 " : "已拉取 ") + models.length + " 个模型" : "未获取到模型列表，请手动填写", models.length ? "ok" : "warn");
-});
-}).catch(function(e) {
-setStatus(e.message || String(e), "err");
-}).then(function() {
-fbtn.disabled = false;
-fbtn.classList.remove("spinning");
-});
-});
-}, function() {
-var sel = $("as-model-sel");
-if (sel) sel.addEventListener("change", function() {
-if (sel.value === "__manual__") {
-$("as-api-model").style.display = "";
-$("as-api-model").focus();
-return;
-}
-if (sel.value) {
-$("as-api-model").value = sel.value;
-pushSiteField("as", "model", sel.value);
-}
-});
-var mi = $("as-api-model");
-if (mi) mi.addEventListener("change", function() {
-var v = mi.value.trim();
-if (v) pushSiteField("as", "model", v);
-});
-}, function() {
 $("as-save-cfg").addEventListener("click", function() {
-var cfg = {
-autoSummarize: $("as-auto-on").checked,
-summaryType: currentType(),
-siteId: pickedSite.as || "",
-apiUrl: $("as-api-url").value.trim(),
-apiKey: $("as-api-key").value.trim(),
-apiModel: $("as-api-model").value.trim(),
-smallChunkSize: $("as-small-chunk").value,
-largeChunkSize: $("as-large-chunk").value,
-reserveCount: $("as-reserve").value,
-breakArmorPrompt: $("as-break-armor").value,
-summaryPrompt: $("as-summary-prompt").value,
-compressPrompt: $("as-compress-prompt").value
-};
+var cfg = collectForm();
 app.saveConfig(cfg).then(function() {
 setStatus("设置已保存", "ok");
 refresh();
@@ -5053,26 +5003,7 @@ if ($("arc-unsum")) $("arc-unsum").value = Math.max(0, st.uncovered || 0);
 if ($("arc-covered")) $("arc-covered").value = st.coveredEnd >= 0 ? "至第 " + (st.coveredEnd + FB) + " 层" : "无";
 var cfg = st.config || {};
 if (!arcFormFilled) {
-if ($("arc-api-url")) $("arc-api-url").value = cfg.apiUrl || "";
-if ($("arc-api-key")) $("arc-api-key").value = cfg.apiKey || "";
-if ($("arc-api-model")) $("arc-api-model").value = cfg.apiModel || "";
-var sel = $("arc-model-sel");
-if (sel && cfg.apiModel) {
-var has = false;
-for (var i = 0; i < sel.options.length; i++) {
-if (sel.options[i].value === cfg.apiModel) {
-has = true;
-break;
-}
-}
-if (!has) {
-var o = document.createElement("option");
-o.value = cfg.apiModel;
-o.textContent = cfg.apiModel;
-sel.appendChild(o);
-}
-sel.value = cfg.apiModel;
-}
+initApiForm("arc", cfg);
 if ($("arc-chunk")) $("arc-chunk").value = cfg.chunkSize;
 if ($("arc-depth")) $("arc-depth").value = cfg.injectDepth;
 if ($("arc-auto")) $("arc-auto").checked = !!cfg.auto;
@@ -5125,10 +5056,7 @@ arcRefresh();
 }
 function arcCollectForm() {
 return {
-siteId: pickedSite.arc || "",
-apiUrl: $("arc-api-url") ? $("arc-api-url").value.trim() : "",
-apiKey: $("arc-api-key") ? $("arc-api-key").value.trim() : "",
-apiModel: $("arc-api-model") ? $("arc-api-model").value.trim() : "",
+...collectApi("arc"),
 chunkSize: $("arc-chunk") ? $("arc-chunk").value : 30,
 reserveCount: 0,
 injectDepth: $("arc-depth") ? $("arc-depth").value : 4,
@@ -5355,74 +5283,6 @@ arcUpdateCounts();
 arcSetStatus("已清空，点「保存物品」保存到聊天变量", "warn");
 });
 }, function() {
-if ($("arc-test")) $("arc-test").addEventListener("click", function() {
-arcSetStatus("测试连接中…");
-var ov = {
-siteId: pickedSite.arc || "",
-apiUrl: $("arc-api-url").value.trim(),
-apiKey: $("arc-api-key").value.trim(),
-apiModel: $("arc-api-model").value.trim()
-};
-arcApp.testApi(ov).then(function(r) {
-if (r && r.ok) {
-var names = r.models && r.models.length ? "，模型：" + r.models.slice(0, 5).join(" / ") : "";
-arcSetStatus("连接成功" + names, "ok");
-} else arcSetStatus("连接失败", "err");
-}).catch(function(e) {
-arcSetStatus(e && e.message || String(e), "err");
-});
-});
-}, function() {
-var fb = $("arc-fetch-models");
-if (!fb) return;
-fb.addEventListener("click", function() {
-var requestSiteId = pickedSite.arc;
-arcSetStatus("拉取模型中…");
-var ov = {
-siteId: pickedSite.arc || "",
-apiUrl: $("arc-api-url").value.trim(),
-apiKey: $("arc-api-key").value.trim(),
-apiModel: $("arc-api-model").value.trim()
-};
-fb.disabled = true;
-fb.classList.add("spinning");
-arcApp.fetchModels(ov).then(function(r) {
-var models = r && Array.isArray(r.models) ? r.models : [];
-var origin = siteObj(requestSiteId);
-if (origin) origin.models = models.slice();
-return arcApp.updateSite(requestSiteId, {
-models
-}).then(function() {
-if (pickedSite.arc !== requestSiteId) return;
-renderSiteModels("arc");
-arcSetStatus(models.length ? (r && r.source === "sillytavern" ? "已同步酒馆模型 " : "已拉取 ") + models.length + " 个模型" : "未获取到模型列表，请手动填写", models.length ? "ok" : "warn");
-});
-}).catch(function(e) {
-arcSetStatus(e && e.message || String(e), "err");
-}).then(function() {
-fb.disabled = false;
-fb.classList.remove("spinning");
-});
-});
-}, function() {
-var sel = $("arc-model-sel");
-if (sel) sel.addEventListener("change", function() {
-if (sel.value === "__manual__") {
-$("arc-api-model").style.display = "";
-$("arc-api-model").focus();
-return;
-}
-if (sel.value) {
-$("arc-api-model").value = sel.value;
-pushSiteField("arc", "model", sel.value);
-}
-});
-var mi2 = $("arc-api-model");
-if (mi2) mi2.addEventListener("change", function() {
-var v = mi2.value.trim();
-if (v) pushSiteField("arc", "model", v);
-});
-}, function() {
 bindSiteRow("arc");
 }, function() {
 if ($("arc-reset-prompts")) $("arc-reset-prompts").addEventListener("click", function() {
@@ -5460,79 +5320,223 @@ return pfx === "arc" ? arcApp : app;
 function statusOf(pfx) {
 return pfx === "arc" ? arcSetStatus : setStatus;
 }
-function renderSiteRow(pfx, resetModel) {
-var sel = $(pfx + "-site-sel");
-if (!sel) return;
-var cur = siteObj(pickedSite[pfx]);
-if (!cur && siteList.length) {
-cur = siteList[0];
-pickedSite[pfx] = cur.id;
+const chosen = {as:{}, arc:{}};
+const loading = {as:null, arc:null};
+const catalogs = new Map();
+const editingModel = {as:false, arc:false};
+function apiStatus(pfx, message, kind) {
+    const status = $(pfx + "-api-status");
+    status.textContent = message || "";
+    status.dataset.k = kind || "";
 }
-sel.innerHTML = "";
-siteList.forEach(function(p) {
-var o = document.createElement("option");
-o.value = p.id;
-o.textContent = p.name || "未命名";
-if (cur && p.id === cur.id) o.selected = true;
-sel.appendChild(o);
-});
-if (cur) sel.value = cur.id;
-var u = $(pfx + "-api-url"), k = $(pfx + "-api-key");
-if (u) u.value = cur && cur.endpoint || "";
-var vertex = cur && cur.provider === "vertexai";
-if (k) { k.value = vertex ? "" : cur && cur.apiKey || ""; k.disabled = !!vertex; }
-$(pfx + "-url-field").style.display = vertex ? "none" : "";
-$(pfx + "-key-field").style.display = vertex ? "none" : "";
-$(pfx + "-vertex-fields").style.display = vertex ? "" : "none";
-var vf = $(pfx + "-fetch-models");
-if (vf) vf.title = vertex ? "同步酒馆 Vertex 模型列表" : "拉取模型";
-var test = $(pfx + "-test");
-if (test) test.title = vertex ? "发送一条简短测试消息，验证酒馆 JSON 密钥是否可用" : "测试连接";
-var host = vertex ? vertexHostSettings() : null;
-var region = $(pfx + "-vertex-region"), limit = $(pfx + "-vertex-max-tokens");
-if (region && document.activeElement !== region) region.value = cur && cur.vertexRegion || "";
-if (limit && document.activeElement !== limit) limit.value = cur && cur.vertexMaxTokens || 8192;
-if (vertex) $(pfx + "-vertex-hint").textContent = "当前地区：" + (cur.vertexRegion || host.region) + "。🔄 同步酒馆的模型选项；「测试连接」会发送一条简短消息。";
-var m = $(pfx + "-api-model");
-if (resetModel && m) m.value = cur && cur.model || host && host.model || "";
-renderSiteModels(pfx);
+function initApiForm(pfx, config) {
+    chosen[pfx] = {...config.tavernModels};
+    pickedSite[pfx] = config.siteId || "";
+    editingModel[pfx] = false;
+    $(pfx + "-api-model").value = config.apiModel || "";
+}
+function collectApi(pfx) {
+    const siteId = pickedSite[pfx] || "";
+    const tavern = isTavernSite(siteId);
+    const apiModel = $(pfx + "-api-model").value.trim();
+    if (tavern) chosen[pfx][siteId] = apiModel;
+    return {
+        siteId, apiModel, tavernModels:{...chosen[pfx]},
+        apiUrl:tavern ? "" : $(pfx + "-api-url").value.trim(),
+        apiKey:tavern ? "" : $(pfx + "-api-key").value.trim()
+    };
+}
+function savePane(pfx) {
+    return pfx === "arc" ? arcSilentSave() : silentSave();
+}
+function option(parent, name, value, disabled = false) {
+    const item = document.createElement("option");
+    item.value = value;
+    item.textContent = name;
+    item.disabled = disabled;
+    parent.appendChild(item);
+}
+function cancelList(pfx) {
+    loading[pfx]?.abort();
+    loading[pfx] = null;
+    const button = $(pfx + "-fetch-models");
+    button.disabled = false;
+    button.classList.remove("spinning");
+}
+function renderSiteRow(pfx, resetModel) {
+    const sel = $(pfx + "-site-sel");
+    if (!sel) return;
+    const tavern = isTavernSite(pickedSite[pfx]);
+    let cur = siteObj(pickedSite[pfx]);
+    if (!cur && !tavern && siteList.length) {
+        cur = siteList[0];
+        pickedSite[pfx] = cur.id;
+    }
+    const missing = tavern && !cur;
+    const vertex = cur?.provider === "vertexai";
+    sel.replaceChildren();
+    const group = document.createElement("optgroup");
+    group.label = "酒馆 API 站点";
+    const local = document.createElement("optgroup");
+    local.label = "手札站点";
+    if (missing) option(group, "站点不可用，请重新选择", pickedSite[pfx], true);
+    for (const p of siteList) option(p.provider === "tavern" ? group : local, p.name || "未命名", p.id);
+    if (!group.children.length) option(group, "暂无酒馆连接配置", "", true);
+    sel.append(group, local);
+    sel.value = pickedSite[pfx];
+    sel.title = cur?.name || "";
+    for (const field of ["url", "key"]) {
+        const input = $(pfx + "-api-" + field);
+        const hidden = vertex || tavern;
+        input.disabled = hidden;
+        if (hidden || resetModel || document.activeElement !== input)
+            input.value = hidden ? "" : cur?.[field === "url" ? "endpoint" : "apiKey"] || "";
+        $(pfx + "-" + field + "-field").style.display = hidden ? "none" : "";
+    }
+    for (const action of ["ren", "del"]) {
+        const btn = $(pfx + "-site-" + action);
+        btn.style.display = tavern ? "none" : "";
+        btn.disabled = tavern;
+    }
+    $(pfx + "-vertex-fields").style.display = vertex ? "" : "none";
+    const fetchButton = $(pfx + "-fetch-models"), test = $(pfx + "-test");
+    fetchButton.title = vertex ? "同步酒馆 Vertex 模型列表" : "拉取模型";
+    fetchButton.disabled = missing || !!loading[pfx];
+    test.disabled = missing;
+    test.textContent = tavern ? "测试模型（发送一条短消息）" : "测试连接";
+    test.title = vertex ? "发送一条简短测试消息，验证酒馆 JSON 密钥是否可用" : test.textContent;
+    const host = vertex ? vertexHostSettings() : null;
+    const region = $(pfx + "-vertex-region"), limit = $(pfx + "-vertex-max-tokens");
+    if (region && document.activeElement !== region) region.value = cur?.vertexRegion || "";
+    if (limit && document.activeElement !== limit) limit.value = cur?.vertexMaxTokens || 8192;
+    if (vertex) $(pfx + "-vertex-hint").textContent = "当前地区为 " + (cur.vertexRegion || host.region) + "，点击拉取可同步酒馆的模型。";
+    const input = $(pfx + "-api-model");
+    if (resetModel) {
+        editingModel[pfx] = false;
+        input.value = tavern ? chosen[pfx][pickedSite[pfx]] || "" : cur?.model || host?.model || "";
+    }
+    input.disabled = $(pfx + "-model-sel").disabled = missing;
+    if (missing) apiStatus(pfx, "酒馆站点已更改或删除，请重新选择。", "err");
+    renderSiteModels(pfx);
 }
 function renderSiteModels(pfx) {
-var sel = $(pfx + "-model-sel"), inp = $(pfx + "-api-model");
-if (!sel) return;
-var cur = siteObj(pickedSite[pfx]) || {};
-var want = inp && String(inp.value || "").trim() || cur.model || "";
-var models = (Array.isArray(cur.models) ? cur.models : []).slice();
-if (cur.provider === "vertexai") {
-if (!want) want = vertexHostSettings().model;
-vertexHostModels().forEach(function(model) { if (models.indexOf(model) < 0) models.push(model); });
+    const menu = $(pfx + "-model-sel"), input = $(pfx + "-api-model");
+    const id = pickedSite[pfx], cur = siteObj(id);
+    const tavern = isTavernSite(id);
+    const want = input.value.trim() || (tavern ? "" : cur?.model || "");
+    const models = new Set(tavern ? catalogs.get(id) : cur?.models);
+    if (tavern && !catalogs.has(id) && cur?.suggestion) models.add(cur.suggestion);
+    if (cur?.provider === "vertexai") vertexHostModels().forEach(model => models.add(model));
+    menu.replaceChildren();
+    if (!want) option(menu, models.size ? "请选择模型" : "请拉取或手动输入", "", true);
+    else if (!models.has(want)) option(menu, want, want);
+    for (const model of models) option(menu, model, model);
+    option(menu, "✎ 手动输入", "__manual__");
+    menu.value = editingModel[pfx] ? "__manual__" : want;
+    input.style.display = editingModel[pfx] && !menu.disabled ? "" : "none";
+    if (!editingModel[pfx]) input.value = want;
 }
-if (want && models.indexOf(want) < 0) models.unshift(want);
-sel.innerHTML = "";
-if (!models.length) {
-var o0 = document.createElement("option");
-o0.value = "";
-o0.textContent = "（点🔄拉取，或下方手填）";
-sel.appendChild(o0);
+async function fetchSiteModels(pfx) {
+    const id = pickedSite[pfx], a = appOf(pfx);
+    const button = $(pfx + "-fetch-models");
+    if (!id || !siteObj(id)) return;
+    cancelList(pfx);
+    const controller = new AbortController();
+    const { signal } = controller;
+    loading[pfx] = controller;
+    const timer = setTimeout(() => controller.abort(), 30000);
+    button.disabled = true;
+    button.classList.add("spinning");
+    apiStatus(pfx, "正在拉取模型…");
+    const current = () => loading[pfx] === controller && pickedSite[pfx] === id;
+    try {
+        const result = await a.fetchModels({...collectApi(pfx), signal});
+        if (!current() || signal.aborted) return;
+        const models = result.models || [];
+        if (!models.length) return apiStatus(pfx, "没有可用模型，可以手动输入。", "warn");
+        if (isTavernSite(id)) {
+            catalogs.set(id, models);
+            const input = $(pfx + "-api-model");
+            if (!editingModel[pfx] && input.value && !models.includes(input.value)) {
+                input.value = "";
+                await savePane(pfx);
+            }
+            const other = pfx === "as" ? "arc" : "as";
+            if (pickedSite[other] === id) renderSiteModels(other);
+        } else {
+            const origin = siteObj(id);
+            if (origin) origin.models = models.slice();
+            await a.updateSite(id, {models});
+        }
+        if (!current()) return;
+        renderSiteModels(pfx);
+        apiStatus(pfx, (result.local || result.source === "sillytavern" ? "已同步 " : "已拉取 ") + models.length +
+            " 个模型" + ($(pfx + "-api-model").value ? "。" : "，请选择模型。"), "ok");
+    } catch (e) {
+        if (current()) apiStatus(pfx, signal.aborted ? "拉取模型超时，请重试。" : e.message || String(e), "err");
+    } finally {
+        clearTimeout(timer);
+        if (current()) {
+            cancelList(pfx);
+            button.disabled = !siteObj(id);
+        }
+    }
 }
-models.forEach(function(m) {
-var o = document.createElement("option");
-o.value = m;
-o.textContent = m;
-if (m === want) o.selected = true;
-sel.appendChild(o);
-});
-var om = document.createElement("option");
-om.value = "__manual__";
-om.textContent = "✎ 手动输入";
-sel.appendChild(om);
-if (want) sel.value = want;
-if (inp) inp.value = want;
+function bindModels(pfx) {
+    const input = $(pfx + "-api-model"), menu = $(pfx + "-model-sel");
+    const saveModel = async () => {
+        const id = pickedSite[pfx], model = input.value.trim();
+        const saved = await pushSiteField(pfx, "model", model);
+        if (pickedSite[pfx] !== id) return;
+        if (saved === false) return apiStatus(pfx, "模型保存失败，请重试。", "err");
+        apiStatus(pfx, model ? "已选用 " + model : "请选择模型。", model ? "ok" : "warn");
+    };
+    menu.addEventListener("change", () => {
+        editingModel[pfx] = menu.value === "__manual__";
+        input.style.display = editingModel[pfx] ? "" : "none";
+        if (editingModel[pfx]) { input.focus(); input.select(); return; }
+        input.value = menu.value;
+        saveModel();
+    });
+    input.addEventListener("change", () => {
+        if (!editingModel[pfx]) return;
+        editingModel[pfx] = false;
+        input.value = input.value.trim();
+        if (!isTavernSite(pickedSite[pfx]) && !input.value) { renderSiteModels(pfx); return; }
+        saveModel();
+        renderSiteModels(pfx);
+    });
+    $(pfx + "-fetch-models").addEventListener("click", () => fetchSiteModels(pfx));
+    $(pfx + "-test").addEventListener("click", async () => {
+        const cfg = collectApi(pfx);
+        const current = () => pickedSite[pfx] === cfg.siteId && input.value.trim() === cfg.apiModel;
+        apiStatus(pfx, "正在测试连接…");
+        try {
+            const r = await appOf(pfx).testApi(cfg);
+            if (!current()) return;
+            const names = r.models?.slice(0,5).join(" / ");
+            apiStatus(pfx, "连接成功" + (names ? " · " + names : ""), "ok");
+        } catch (e) {
+            if (current()) apiStatus(pfx, e.message || String(e), "err");
+        }
+    });
+    $(pfx + "-site-refresh").addEventListener("click", async () => {
+        try {
+            siteList = await appOf(pfx).listSites();
+            const count = siteList.filter(s => s.provider === "tavern").length;
+            apiStatus(pfx, count ? "已刷新 " + count + " 个酒馆站点。" : "暂无酒馆站点，请先在酒馆保存连接配置。", count ? "ok" : "warn");
+            for (const key of ["as", "arc"]) {
+                if (!siteObj(pickedSite[key])) cancelList(key);
+                renderSiteRow(key);
+            }
+        } catch (e) { apiStatus(pfx, e.message || String(e), "err"); }
+    });
 }
 function pushSiteField(pfx, field, value) {
 var id = pickedSite[pfx];
 var a = appOf(pfx);
 if (!id || !a || !a.updateSite) return Promise.resolve(false);
+if (isTavernSite(id)) return field === "model" ? savePane(pfx) : Promise.resolve(false);
 var patch = {};
 patch[field] = value;
 var cur = siteObj(id);
@@ -5552,10 +5556,13 @@ return false;
 });
 }
 function bindSiteRow(pfx) {
+bindModels(pfx);
 var S = statusOf(pfx);
 var sel = $(pfx + "-site-sel");
 if (sel) sel.addEventListener("change", function() {
+cancelList(pfx);
 pickedSite[pfx] = sel.value;
+apiStatus(pfx, "");
 renderSiteRow(pfx, true);
 var p = siteObj(pickedSite[pfx]);
 S("已切换到「" + (p && p.name || "未命名") + "」", "ok");
@@ -5563,10 +5570,12 @@ if (pfx === "arc") arcSilentSave(); else silentSave();
 });
 var add = $(pfx + "-site-add");
 if (add) add.addEventListener("click", function() {
-var nm = prompt("新站点名字", "站点 " + (siteList.length + 1));
+var nm = prompt("新站点名字", "站点 " + (siteList.filter(p => p.provider !== "tavern").length + 1));
 if (nm === null) return;
 var a = appOf(pfx);
 a.addSite(nm).then(function(r) {
+cancelList(pfx);
+apiStatus(pfx, "");
 if (r && r.id) pickedSite[pfx] = r.id;
 return a.listSites();
 }).then(function(list) {
@@ -5632,12 +5641,14 @@ if (ok !== false) { renderSiteRow(pfx); S("Vertex AI 设置已保存", "ok"); }
 });
 var u = $(pfx + "-api-url");
 if (u) u.addEventListener("change", function() {
+cancelList(pfx);
 pushSiteField(pfx, "endpoint", u.value.trim()).then(function() {
 S("地址已保存到站点", "ok");
 });
 });
 var k = $(pfx + "-api-key");
 if (k) k.addEventListener("change", function() {
+cancelList(pfx);
 pushSiteField(pfx, "apiKey", k.value).then(function() {
 S("Key 已保存到站点", "ok");
 });
@@ -5646,7 +5657,8 @@ S("Key 已保存到站点", "ok");
 function syncSites(pfx, st) {
 if (st && Array.isArray(st.sites)) siteList = st.sites;
 var want = st && st.config && st.config.siteId;
-if ((!pickedSite[pfx] || !siteObj(pickedSite[pfx])) && want && siteObj(want)) pickedSite[pfx] = want; else if (!pickedSite[pfx] && siteList.length) pickedSite[pfx] = siteList[0].id;
+if (!pickedSite[pfx]) pickedSite[pfx] = want || siteList[0]?.id || "";
+if (loading[pfx] && !siteObj(pickedSite[pfx])) cancelList(pfx);
 renderSiteRow(pfx);
 }
 })();

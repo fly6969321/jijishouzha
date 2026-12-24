@@ -15,17 +15,17 @@ const context = {
 }
 window.SillyTavern = {getContext:()=>context}
 </script><script type="module" src="/index.js"></script></body></html>`
-const mockWorld='export const METADATA_KEY="world",worldInfoCache=new Map(),selected_world_info=[],world_info_position={},createWorldInfoEntry=()=>({});'
-async function fixture(browser,errors,width=390,height=840,scale=1) {
+const mockWorld='export const METADATA_KEY="world",worldInfoCache=new Map(),selected_world_info=[],world_info_position={after:1},createWorldInfoEntry=(_,data)=>{const uid=Object.keys(data.entries).length;return data.entries[uid]={uid}};'
+async function fixture(browser,errors,width=390,height=840,scale=1,setup="") {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:scale,isMobile:width<720,hasTouch:width<720,locale:'zh-CN'})
   page.setDefaultTimeout(3500)
   page.on("pageerror",err=>errors.push(err.message))
   page.on("console",m=>{ if(m.type()==="error") errors.push(m.text()) })
   await page.route('**/*',r=>{
     const name=new URL(r.request().url()).pathname.slice(1)
-    if(!name) return r.fulfill({contentType:'text/html; charset=utf-8',body:html})
+    if(!name) return r.fulfill({contentType:'text/html; charset=utf-8',body:html.replace('window.SillyTavern =',setup+';window.SillyTavern =')})
     if(name==='world-info.js') return r.fulfill({contentType:'text/javascript',body:mockWorld})
-    if(/^(?:index\.js|style\.css|panel\.html|worldbook\.js|icon\.png)$/.test(name)) return r.fulfill({path:path.resolve(__dirname,"..",name)})
+    if(/^(?:index\.js|tavern\.js|style\.css|panel\.html|worldbook\.js|icon\.png)$/.test(name)) return r.fulfill({path:path.resolve(__dirname,"..",name)})
     throw Error("Unexpected request: "+name)
   })
   await page.goto('https://journal.test/')
@@ -125,4 +125,5 @@ async function main() {
     await browser.close()
   }
 }
-main().catch(error=>{console.error(error);process.exitCode=1})
+module.exports={fixture,checkLayout}
+if(require.main===module) main().catch(error=>{console.error(error);process.exitCode=1})
