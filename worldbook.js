@@ -28,7 +28,7 @@ export async function readEntries(context, name) {
         comment: row.comment || '',
         content: row.content || '',
         enabled: !row.disable,
-        __st: row,
+        __st: structuredClone(row),
     }));
 }
 
@@ -90,13 +90,20 @@ function updateEmbeddedEntry(book, row) {
 }
 
 const pending = new Map();
+// A failed read-back can follow a successful write. Only resume the exact
+// same generated entry and require the complete stored book to match.
+const attempted = new WeakMap();
 
 export function updateEntries(context, name, { entries, removed = [], verify = [] }, guard) {
     async function write() {
         const data = await editableBook(context, name);
         await guard();
+        const receiptKey = verify[0];
+        const prior = receiptKey && attempted.get(receiptKey);
+        if (prior?.complete && equal(data, prior.complete)) return true;
+        const merged = prior?.merged && equal(data, prior.merged);
         for (const en of removed) checkOriginal(data, en);
-        for (const en of entries) {
+        for (const en of merged ? [] : entries) {
             let row;
             if (en.uid != null) {
                 checkOriginal(data, en);
@@ -120,7 +127,10 @@ export function updateEntries(context, name, { entries, removed = [], verify = [
             row.position = world_info_position.after;
             updateEmbeddedEntry(data, row);
         }
-        if (entries.length) await persist(context, name, data);
+        if (!merged && entries.length) {
+            if (receiptKey) attempted.set(receiptKey, {merged:structuredClone(data)});
+            await persist(context, name, data);
+        }
         if (removed.length) {
             // Legacy migration is deliberately two-phase: keep source entries until the merge is durable.
             const latest = await editableBook(context, name);
@@ -137,8 +147,10 @@ export function updateEntries(context, name, { entries, removed = [], verify = [
                 const deleted = new Set(removed.map(en => String(en.uid)));
                 latest.originalData.entries = latest.originalData.entries.filter(en => !deleted.has(String(en.id ?? en.uid)));
             }
+            if (receiptKey) attempted.set(receiptKey, {...attempted.get(receiptKey), complete:structuredClone(latest)});
             await persist(context, name, latest);
         }
+        if (receiptKey) attempted.delete(receiptKey);
         return true;
     }
     const last = pending.get(name) || Promise.resolve();

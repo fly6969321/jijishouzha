@@ -210,21 +210,20 @@ function content(data) {
 
 // Keep listing and inference bound to the same endpoint, even if the main
 // story changes model or the user replaces a profile while a request runs.
-export async function requestTavern(context, cfg, messages, signal, test = false) {
+export async function requestTavern(context, cfg, messages, signal) {
     const c = context(), site = resolve(c, cfg.siteId), body = routeBody(c, site);
     const model = cfg.apiModel?.trim();
     if (!model) throw Error('请先选择酒馆模型');
     signal.throwIfAborted();
     let data;
-    const limit = test ? 128 : 8192;
     if (site.text && site.profile) {
-        data = await c.ConnectionManagerRequestService.sendRequest(site.profile.id, messages, limit,
+        // Leave the host’s positional output-length option unset.
+        data = await c.ConnectionManagerRequestService.sendRequest(site.profile.id, messages, undefined,
             {stream:false, signal, extractData:false, includePreset:false, includeInstruct:false}, {model});
     } else if (site.text) {
-        data = await c.TextCompletionService.processRequest({...body, model, prompt:messages, stream:false, max_tokens:limit}, {}, false, signal);
+        data = await c.TextCompletionService.processRequest({...body, model, prompt:messages, stream:false}, {}, false, signal);
     } else {
         const payload = {...body, model, messages, type:'quiet', stream:false, use_sysprompt:true, include_reasoning:false};
-        if (test || ['claude','vertexai','makersuite','minimax'].includes(site.source)) payload.max_tokens = limit;
         data = await post(c, false, 'generate', payload, signal);
     }
     signal.throwIfAborted();

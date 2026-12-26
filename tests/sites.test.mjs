@@ -84,6 +84,7 @@ test('文本补全拉取与生成使用同一个酒馆配置，选模传给酒�
     assert.deepEqual(calls[0].body,{api_type:'llamacpp',api_server:'http://localhost:8080'});
     assert.equal(await requestTavern(context,{siteId:id,apiModel:'b'},messages,signal),'文本');
     assert.equal(params[0],'local');
+    assert.equal(params[2],undefined);
     assert.equal(params[4].model,'b');
 });
 
@@ -96,4 +97,31 @@ test('过滤思考内容，拒绝写入截断的回复', async t => {
     assert.equal(await requestTavern(context,cfg,messages,signal),'正文');
     answer.candidates[0].finishReason = 'MAX_TOKENS';
     await assert.rejects(requestTavern(context,cfg,messages,signal),/未正常结束/);
+});
+
+function checkNoLimit(payload) {
+    for (const field of ['max_tokens','max_completion_tokens','max_new_tokens','max_output_tokens','maxOutputTokens','n_predict','num_predict']) {
+        assert.ok(!Object.hasOwn(payload,field), 'unexpected field ' + field);
+    }
+}
+test('酒馆聊天补全的生成与连接测试均省略输出限制',async t=>{
+    const {c,context,calls,signal}=fixture(t);
+    for (const source of ['openai','claude','vertexai','makersuite','minimax','custom']) {
+        c.chatCompletionSettings.chat_completion_source=source;
+        const [{id}]=await loadTavernSites(c);
+        for (const prompt of [messages,[{role:'user',content:'Reply with OK.'}]]) {
+            await requestTavern(context,{siteId:id,apiModel:'provider-default'},prompt,signal);
+            checkNoLimit(calls.at(-1).body);
+            assert.equal(calls.at(-1).body.chat_completion_source,source);
+        }
+    }
+});
+test('酒馆当前文本补全请求省略长度参数',async t=>{
+    const {c,context,signal,answer}=fixture(t);
+    c.mainApi='textgenerationwebui';
+    c.textCompletionSettings={type:'llamacpp'};
+    c.getTextGenServer=()=> 'http://localhost:8080';
+    c.TextCompletionService={processRequest:async data=>{checkNoLimit(data);return answer}};
+    const site=(await loadTavernSites(c)).find(s=>s.name.includes('llamacpp'));
+    assert.equal(await requestTavern(context,{siteId:site.id,apiModel:'fixture'},messages,signal),'好');
 });

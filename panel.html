@@ -1,7 +1,7 @@
 <div id="as-ball" title="打开咕叽手札"><span class="as-mark" aria-hidden="true"></span></div>
 <div id="as-panel" data-theme="day">
 <div id="as-panel-head">
-<span class="as-cover-title"><span class="as-mark" aria-hidden="true"></span><strong>咕叽手札</strong><small>v0.2.36</small></span>
+<span class="as-cover-title"><span class="as-mark" aria-hidden="true"></span><strong>咕叽手札</strong><small>v0.2.40</small></span>
 <svg class="as-plane" aria-hidden="true" viewBox="0 0 79 36" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M2 24C11 31 26 25 23 17C20 10 10 19 21 26Q35 34 49 17" stroke="var(--as-rose)" stroke-width="1.5" stroke-dasharray="2.5 4"/>
   <path d="M46 12 73 4 62 28 56 19 51 24 52 16Z" fill="var(--as-field)" stroke="currentColor" stroke-width="1.5"/>
@@ -29,7 +29,6 @@
 <button type="button" id="as-stop">停止</button>
 </div>
 <div id="as-status" data-k="" role="status" aria-live="polite"></div>
-<div class="as-row"><span class="as-hint" id="as-threshold"></span></div>
 <h5>手动总结</h5>
 <div class="as-row">
 <label>起</label><input class="as-mini" id="as-manual-s" type="number" min="0" placeholder="起">
@@ -64,10 +63,7 @@
 <div class="as-field" id="as-key-field"><label>API Key</label><input id="as-api-key" type="password" placeholder="sk-..."></div>
 <div id="as-vertex-fields" style="display:none">
 <p class="as-hint">使用酒馆已验证并保存的 Vertex AI 服务账号 JSON 密钥（Full 模式），无需重复粘贴。模型可在下方选择或手填。</p>
-<div class="as-grid2">
 <div class="as-field"><label>地区（留空跟随酒馆）</label><input id="as-vertex-region" type="text" placeholder="global / us-central1"></div>
-<div class="as-field"><label>输出上限（tokens）</label><input id="as-vertex-max-tokens" type="number" min="256" max="65536" value="8192"></div>
-</div>
 <p class="as-hint" id="as-vertex-hint"></p>
 </div>
 <div class="as-field"><label for="as-model-sel">模型</label>
@@ -150,7 +146,7 @@
 <div class="as-field"><label>已提取至</label><input id="arc-covered" type="text" readonly value="–"></div>
 <div class="as-field"><label>多少楼提取一次</label><input id="arc-chunk" type="number" min="3" max="500"></div>
 </div>
-<div class="as-field" hidden><input id="arc-depth" type="number" min="0" max="50"></div><p class="as-hint">脉络＋重要物品：同一个预设 system 条目，每轮读取 {{getvar::asArcInjection}}。位置在预设内调整；此处不再修改世界书。已有记录点「编辑」，修改后点保存。</p>
+<div class="as-field" hidden><input id="arc-depth" type="number" min="0" max="50"></div><p class="as-hint">脉络＋重要物品：同一个预设 system 条目，每轮读取 {{getvar::asArcInjection}}。位置在预设内调整；此处不再修改世界书。编辑单条记录后点「保存」即生效，新增或删除后请保存对应分区。</p>
 <label class="as-chk2"><span class="as-chk-txt">自动提取</span><input type="checkbox" role="switch" id="arc-auto"></label>
 <div class="as-btns">
 <button type="button" id="arc-save-cfg">立即保存</button>
@@ -196,10 +192,7 @@
 <div class="as-field" id="arc-key-field"><label>API Key</label><input id="arc-api-key" type="password" placeholder="sk-..."></div>
 <div id="arc-vertex-fields" style="display:none">
 <p class="as-hint">使用酒馆已验证并保存的 Vertex AI 服务账号 JSON 密钥（Full 模式），无需重复粘贴。模型可在下方选择或手填。</p>
-<div class="as-grid2">
 <div class="as-field"><label>地区（留空跟随酒馆）</label><input id="arc-vertex-region" type="text" placeholder="global / us-central1"></div>
-<div class="as-field"><label>输出上限（tokens）</label><input id="arc-vertex-max-tokens" type="number" min="256" max="65536" value="8192"></div>
-</div>
 <p class="as-hint" id="arc-vertex-hint"></p>
 </div>
 <div class="as-field"><label for="arc-model-sel">模型</label>
@@ -225,3 +218,23 @@
 </div>
 </div>
 </div>
+<template id="as-notice-template">
+  <div class="as-note-shade">
+    <div class="as-note-box" aria-modal="true">
+      <div class="as-note-head"><span class="as-mark" aria-hidden="true"></span><strong>咕叽手札</strong></div>
+      <div class="as-note-paper">
+        <div class="as-note-card">
+          <div class="as-note-detail">
+            <div class="as-note-line"><strong class="as-note-title"></strong></div>
+            <div class="as-note-message"></div>
+            <input class="as-note-input" type="text" autocomplete="off">
+          </div>
+          <div class="as-note-actions">
+            <button class="as-note-cancel" type="button">取消</button>
+            <button class="as-note-ok" type="button"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

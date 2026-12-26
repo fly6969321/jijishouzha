@@ -2,9 +2,9 @@
 /* 仅固定手札的排版。重要声明放在独立层，避免被酒馆主题的全局 !important 改写。
    两个编辑窗直接挂在 body 上，扩展列表和魔法棒也有各自的挂载点。 */
 @layer gujiJournalType {
-  :where(#jijishouzha-root, #jijishouzha-entry, #jijishouzha-wand, #as-big-overlay, .arc-edit-overlay),
-  :where(#jijishouzha-root, #jijishouzha-entry, #jijishouzha-wand, #as-big-overlay, .arc-edit-overlay) *,
-  :where(#jijishouzha-root, #as-big-overlay, .arc-edit-overlay) ::placeholder {
+  :where(#jijishouzha-root, #jijishouzha-entry, #jijishouzha-wand, #as-big-overlay, .arc-edit-overlay, .as-note-shade, .jijishouzha-toast),
+  :where(#jijishouzha-root, #jijishouzha-entry, #jijishouzha-wand, #as-big-overlay, .arc-edit-overlay, .as-note-shade, .jijishouzha-toast) *,
+  :where(#jijishouzha-root, #as-big-overlay, .arc-edit-overlay, .as-note-shade, .jijishouzha-toast) ::placeholder {
     font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif !important;
     font-size:inherit !important;
     font-weight:inherit !important;
@@ -16,7 +16,7 @@
     text-shadow:none !important;
     -webkit-text-stroke:0 !important;
   }
-  #jijishouzha-root, #jijishouzha-entry, #jijishouzha-wand, #as-big-overlay, .arc-edit-overlay {
+  #jijishouzha-root, #jijishouzha-entry, #jijishouzha-wand, #as-big-overlay, .arc-edit-overlay, .as-note-shade, .jijishouzha-toast {
     font-size:13px !important;
     font-weight:400 !important;
     line-height:1.5 !important;
@@ -37,10 +37,53 @@
   #as-panel .as-grid2 input[readonly] { font-size:14px !important; font-weight:700 !important; }
   #as-panel .as-grid2 :is(#as-total,#as-unsum,#arc-total,#arc-unsum)[readonly] { font-size:22px !important; line-height:1.25 !important; }
   #as-panel textarea, #as-big-box textarea, .arc-edit-dialog textarea { line-height:24px !important; }
+  .as-note-head strong, .as-note-title { font-size:15px !important; font-weight:700 !important; }
+  .as-note-message { line-height:1.75 !important; }
+  /* Only style our own toast. The host controls its position and fade. */
+  .jijishouzha-toast.toast {
+    position:relative !important;
+    box-sizing:border-box !important;
+    width:min(274px, calc(100vw - 28px)) !important;
+    min-height:54px !important;
+    padding:7px 13px 7px 48px !important;
+    border:1px solid var(--as-edge) !important;
+    border-radius:15px !important;
+    background:var(--as-header) !important;
+    color:var(--as-fg) !important;
+    box-shadow:0 3px 12px #29304924 !important;
+    text-align:left !important;
+    pointer-events:auto !important;
+    cursor:pointer !important;
+  }
+  .jijishouzha-toast.toast::before {
+    content:"" !important;
+    position:absolute !important; left:10px !important; top:50% !important;
+    transform:translateY(-50%) !important;
+    width:30px !important; height:30px !important;
+    background:url("./icon.png") center / contain no-repeat !important;
+    pointer-events:none !important;
+  }
+  .jijishouzha-toast .toast-title, .jijishouzha-toast .toast-message {
+    margin:0 !important; padding:0 !important; white-space:nowrap !important;
+    overflow:hidden !important; text-overflow:ellipsis !important;
+  }
+  .jijishouzha-toast .toast-title {
+    display:flex !important; align-items:center !important; gap:5px !important;
+    font-size:13px !important; line-height:20px !important; font-weight:700 !important;
+    color:var(--as-fg) !important;
+  }
+  .jijishouzha-toast .as-toast-range {
+    margin-left:auto !important; min-width:0 !important; overflow:hidden !important;
+    text-overflow:ellipsis !important; font-size:11.5px !important; font-weight:500 !important;
+    color:var(--as-accent) !important;
+  }
+  .jijishouzha-toast .toast-message {
+    color:var(--as-fg2) !important; font-size:12px !important; line-height:18px !important;
+  }
   #as-big-box h6, .arc-edit-dialog > div:first-child { font-size:17px !important; font-weight:700 !important; }
 }
 
-#as-ball, #as-panel, #as-big-overlay, .arc-edit-overlay {
+#as-ball, #as-panel, #as-big-overlay, .arc-edit-overlay, .as-note-shade, .jijishouzha-toast {
   color-scheme:light;
   --as-bg:#fffaf7;
   --as-bg2:#fffefd;
@@ -69,7 +112,7 @@
   --as-shadow:0 14px 42px -13px #60445c4a,0 2px 6px #45476a14;
   --as-switch-on:#6796ca;
 }
-:is(#as-ball,#as-panel,#as-big-overlay,.arc-edit-overlay)[data-theme="night"] {
+:is(#as-ball,#as-panel,#as-big-overlay,.arc-edit-overlay,.as-note-shade,.jijishouzha-toast)[data-theme="night"] {
   color-scheme:dark;
   --as-bg:#222942;
   --as-bg2:#2d3651;
@@ -137,7 +180,7 @@
 #as-panel .as-cover-title .as-mark { grid-row:1/3; }
 #as-panel .as-cover-title strong { color:var(--as-fg); }
 #as-panel .as-cover-title small { color:var(--as-fg2); }
-#as-panel .as-plane { flex:0 1 76px; min-width:0; height:34px; color:var(--as-accent); pointer-events:none; }
+#as-panel .as-plane, .as-note-head .as-plane { flex:0 1 76px; min-width:0; height:34px; color:var(--as-accent); pointer-events:none; }
 #as-panel .as-head-r { display:flex; gap:8px; flex:none; }
 #as-panel .as-iconbtn {
   position:relative; display:grid; place-items:center; width:32px; height:32px;
@@ -155,7 +198,7 @@
   -webkit-mask:var(--as-symbol) center/contain no-repeat; mask:var(--as-symbol) center/contain no-repeat;
 }
 #as-panel .as-iconbtn:hover { color:var(--as-accent); border-color:var(--as-accent); }
-#as-panel-body {
+#as-panel-body, .as-note-paper {
   display:flex; flex-direction:column; gap:10px; min-height:0; padding:12px 13px 15px 34px;
   border-radius:0 0 21px 21px; overflow-y:auto; overscroll-behavior:contain;
   background:
@@ -252,14 +295,14 @@
 #as-panel .as-btns { margin-top:8px; }
 #as-panel .as-btns button { flex:1 1 auto; }
 #as-panel :is(.as-main-btns,.as-btns,.as-siterow,.as-addrow,.as-row) button,
-#as-big-box button, .arc-edit-dialog button {
+#as-big-box button, .arc-edit-dialog button, .as-note-shade button {
   appearance:none; padding:6px 10px; margin:0; border:1px solid var(--as-field-line);
   background:var(--as-btn); color:var(--as-accent); border-radius:9px;
   cursor:pointer; box-shadow:none; white-space:nowrap;
 }
 #as-panel .as-main-btns { gap:7px; }
 #as-panel .as-main-btns button { padding:6px 13px; }
-#as-panel :is(#as-run-auto,#arc-run-auto,#as-cz-save), #as-big-box #as-big-ok, .arc-edit-dialog .as-btns button:last-child {
+#as-panel :is(#as-run-auto,#arc-run-auto,#as-cz-save), #as-big-box #as-big-ok, .arc-edit-dialog .as-btns button:last-child, .as-note-shade button.as-note-ok {
   background:var(--as-blush); border-color:var(--as-blush-edge); color:var(--as-rose-ink);
 }
 #as-panel :is(#as-run-auto,#arc-run-auto)::before {
@@ -296,6 +339,62 @@
 
 #as-panel [role="status"] { margin-top:6px; word-break:break-word; color:var(--as-fg2); }
 #as-panel [role="status"]:empty { margin-top:0; }
+#as-panel [data-k="busy"] { color:var(--as-accent); }
+#jijishouzha-toasts {
+  position:fixed; top:calc(var(--topBarBlockSize, 0px) + 10px); left:50%; transform:translateX(-50%);
+  display:grid; gap:6px; pointer-events:none; z-index:2147483647;
+}
+/* 小手札弹窗与主面板共用封面、纸张、装订圈和日夜色板。 */
+.as-note-shade, .as-note-shade * { box-sizing:border-box; }
+.as-note-shade {
+  position:fixed; z-index:999993; inset:0; display:flex; align-items:center; justify-content:center;
+  padding:14px 18px; background:#15213a66; color:var(--as-fg); overscroll-behavior:contain;
+}
+.as-note-box {
+  position:relative; width:min(318px,100%); max-height:100%; min-height:0; display:flex; flex-direction:column;
+  border:1px solid var(--as-edge); border-radius:19px; background:var(--as-bg); box-shadow:var(--as-shadow);
+}
+.as-note-box::after {
+  content:""; position:absolute; pointer-events:none; left:-6px; top:54px; bottom:10px; width:27px;
+  background:var(--as-hoop) center 8%, var(--as-hoop) center 50%, var(--as-hoop) center 92%;
+  background-size:100% auto; background-repeat:no-repeat;
+}
+.as-note-head {
+  flex:none; display:flex; align-items:center; gap:8px; padding:9px 15px 8px 13px;
+  background:var(--as-header); border-radius:18px 18px 0 0; border-bottom:1px solid var(--as-line);
+}
+.as-note-shade .as-note-head .as-mark::before { width:31px; height:31px; }
+.as-note-head .as-plane { margin-left:auto; height:28px; flex-basis:64px; }
+.as-note-shade .as-note-paper { border-radius:0 0 18px 18px; padding:12px 12px 12px 24px; }
+.as-note-card {
+  min-height:0; display:flex; flex-direction:column; gap:14px; padding:12px 13px;
+  border:1px solid var(--as-line); border-radius:13px; background:var(--as-bg2);
+}
+.as-note-detail { min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.as-note-line { display:flex; gap:7px; align-items:center; }
+.as-note-line::before {
+  content:""; width:8px; height:15px; border-radius:2px 2px 0 0; flex:none;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%); background:var(--as-rose);
+}
+.as-note-line::after { content:""; flex:1; height:1px; background:repeating-linear-gradient(90deg,var(--as-line) 0 4px,transparent 4px 7px); }
+.as-note-title { flex:none; }
+.as-note-message:empty { display:none; }
+.as-note-message { margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--as-fg2); }
+.as-note-shade input.as-note-input {
+  display:block; width:100%; margin:10px 0 0; padding:8px 10px; outline:none;
+  border:1px solid var(--as-field-line); border-radius:9px; color:var(--as-fg); background:var(--as-field);
+}
+.as-note-shade input.as-note-input:focus { border-color:var(--as-accent); }
+.as-note-actions { display:flex; gap:8px; align-items:center; justify-content:flex-end; flex:none; }
+.as-note-actions button { min-width:60px; min-height:34px; padding:6px 13px; }
+.as-note-actions button:focus-visible { outline:2px solid var(--as-accent); outline-offset:1px; }
+@media (max-height:280px) {
+  .as-note-shade { padding-block:4px; }
+  .as-note-head { display:none; }
+  .as-note-box::after { top:12px; }
+  .as-note-shade .as-note-paper { padding-block:6px; }
+  .as-note-card { gap:6px; padding-block:7px; }
+}
 #as-panel [data-k="ok"] { color:var(--as-ok); }
 #as-panel [data-k="err"] { color:var(--as-err); }
 #as-panel [data-k="warn"] { color:var(--as-warn); }
@@ -379,7 +478,7 @@
 #as-panel #as-cz-preview-label { color:var(--as-fg); }
 #as-panel #as-cz-preview-count { text-align:right; }
 #as-big-overlay, .arc-edit-overlay {
-  position:fixed; inset:0; z-index:2147483647; background:#141a345c;
+  position:fixed; inset:0; z-index:999992; background:#141a345c;
   display:flex; align-items:center; justify-content:center; padding:16px;
 }
 #as-big-overlay:not(.show) { display:none; }
@@ -389,6 +488,10 @@
 }
 #as-big-box { width:min(90vw,720px); height:min(86vh,800px); display:flex; flex-direction:column; gap:8px; }
 #as-big-box h6, .arc-edit-dialog > div:first-child { color:var(--as-fg); margin:0; }
+#as-big-box .as-editor-error, .arc-edit-dialog .as-editor-error {
+  color:var(--as-err); font-size:12px; line-height:1.5; max-height:6em; overflow:auto; overflow-wrap:anywhere;
+}
+#as-big-box .as-editor-error:empty, .arc-edit-dialog .as-editor-error:empty { display:none; }
 #as-big-box #as-big-ta { min-height:0; flex:1; resize:none; }
 .arc-edit-dialog { width:100%; max-width:460px; max-height:88%; }
 .arc-edit-dialog textarea { margin:12px 0; min-height:110px; max-height:45vh; }
@@ -446,12 +549,12 @@
 #as-panel :is(#as-site-del,#arc-site-del) { --as-symbol:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3.5%206.5h17M9%206.5V4h6v2.5M6%206.5l1%2013h10l1-13M10.3%2010v5.8M13.7%2010v5.8%22%2F%3E%3C%2Fsvg%3E"); }
 
 /* 活页装订。圆环固定在外壳上，正文继续在原滚动区内翻阅。 */
-#as-panel {
+#as-panel, .as-note-shade {
   --as-hoop: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2038%2025%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22edge%22%20x2%3D%22.32%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%235b658d%22%2F%3E%3Cstop%20offset%3D%22.52%22%20stop-color%3D%22%23384066%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2371779d%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22rod%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22.18%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23565f84%22%2F%3E%3Cstop%20offset%3D%22.31%22%20stop-color%3D%22%23899ac2%22%2F%3E%3Cstop%20offset%3D%22.46%22%20stop-color%3D%22%23d4d9f6%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%23abbce1%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23566086%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%2230.3%22%20cy%3D%2213.8%22%20rx%3D%224.5%22%20ry%3D%225.7%22%20fill%3D%22url%28%23edge%29%22%20transform%3D%22rotate%2815%2030.3%2013.8%29%22%2F%3E%3Cellipse%20cx%3D%2230.3%22%20cy%3D%2213.5%22%20rx%3D%223.3%22%20ry%3D%224.25%22%20fill%3D%22%231f243e%22%20transform%3D%22rotate%2815%2030.3%2013.5%29%22%2F%3E%3Cpath%20d%3D%22M30.6%2013.3C30%209.1%2023.4%206%2015.6%205.9%208.8%205.9%203.1%208%203.1%2011.8c0%203.9%205.1%206.7%2012.7%206.8%206.1.1%2011.7-1.8%2014.6-4.5%22%20fill%3D%22none%22%20stroke%3D%22%23343354%22%20stroke-opacity%3D%22.18%22%20stroke-width%3D%223.5%22%20transform%3D%22translate%280%201.7%29%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M30.7%2013.3C29.4%209.1%2023.4%206%2015.6%205.9%208.8%205.9%203.1%208%203.1%2011.8%22%20fill%3D%22none%22%20stroke%3D%22%23566086%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M29.8%2011.3C26.7%207.6%2021.6%206%2015.6%205.9%209%205.9%204.2%207.9%203.5%2010.1%22%20fill%3D%22none%22%20stroke%3D%22%23899ac2%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M3.3%2010.7c-1.1%204.3%204.3%207.8%2012.5%207.9%206.1.1%2011.7-1.8%2014.6-4.5%22%20fill%3D%22none%22%20stroke%3D%22%23566086%22%20stroke-width%3D%223.85%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M3.3%2010.7c-1.1%204.3%204.3%207.8%2012.5%207.9%206.1.1%2011.7-1.8%2014.6-4.5%22%20fill%3D%22none%22%20stroke%3D%22url%28%23rod%29%22%20stroke-width%3D%222.9%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M5.8%2015.4c4.9%203.2%2014%203.3%2020.4.5%22%20fill%3D%22none%22%20stroke%3D%22%23d4d9f6%22%20stroke-opacity%3D%22.9%22%20stroke-width%3D%22.75%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22m14.5%2017.1-.15%202.9%22%20stroke%3D%22%23566086%22%20stroke-width%3D%22.75%22%2F%3E%3C%2Fsvg%3E");
   --as-hoop-width: 38px;
   --as-hoop-left: -9px;
 }
-#as-panel[data-theme="day"] {
+#as-panel[data-theme="day"], .as-note-shade[data-theme="day"] {
   --as-hoop: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2038%2025%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22edge%22%20x2%3D%22.32%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2398aace%22%2F%3E%3Cstop%20offset%3D%22.52%22%20stop-color%3D%22%23a5bde2%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23dae5fa%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22rod%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22.18%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%238c92b0%22%2F%3E%3Cstop%20offset%3D%22.31%22%20stop-color%3D%22%23abbada%22%2F%3E%3Cstop%20offset%3D%22.46%22%20stop-color%3D%22%23fffaff%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%23a8b6d5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238992ae%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%2230.3%22%20cy%3D%2213.8%22%20rx%3D%224.5%22%20ry%3D%225.7%22%20fill%3D%22url%28%23edge%29%22%20transform%3D%22rotate%2815%2030.3%2013.8%29%22%2F%3E%3Cellipse%20cx%3D%2230.3%22%20cy%3D%2213.5%22%20rx%3D%223.3%22%20ry%3D%224.25%22%20fill%3D%22%23666989%22%20transform%3D%22rotate%2815%2030.3%2013.5%29%22%2F%3E%3Cpath%20d%3D%22M30.6%2013.3C30%209.1%2023.4%206%2015.6%205.9%208.8%205.9%203.1%208%203.1%2011.8c0%203.9%205.1%206.7%2012.7%206.8%206.1.1%2011.7-1.8%2014.6-4.5%22%20fill%3D%22none%22%20stroke%3D%22%23343354%22%20stroke-opacity%3D%22.18%22%20stroke-width%3D%223.5%22%20transform%3D%22translate%280%201.7%29%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M30.7%2013.3C29.4%209.1%2023.4%206%2015.6%205.9%208.8%205.9%203.1%208%203.1%2011.8%22%20fill%3D%22none%22%20stroke%3D%22%238992ae%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M29.8%2011.3C26.7%207.6%2021.6%206%2015.6%205.9%209%205.9%204.2%207.9%203.5%2010.1%22%20fill%3D%22none%22%20stroke%3D%22%23abbada%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M3.3%2010.7c-1.1%204.3%204.3%207.8%2012.5%207.9%206.1.1%2011.7-1.8%2014.6-4.5%22%20fill%3D%22none%22%20stroke%3D%22%238992ae%22%20stroke-width%3D%223.85%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M3.3%2010.7c-1.1%204.3%204.3%207.8%2012.5%207.9%206.1.1%2011.7-1.8%2014.6-4.5%22%20fill%3D%22none%22%20stroke%3D%22url%28%23rod%29%22%20stroke-width%3D%222.9%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M5.8%2015.4c4.9%203.2%2014%203.3%2020.4.5%22%20fill%3D%22none%22%20stroke%3D%22%23fffaff%22%20stroke-opacity%3D%22.9%22%20stroke-width%3D%22.75%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22m14.5%2017.1-.15%202.9%22%20stroke%3D%22%238992ae%22%20stroke-width%3D%22.75%22%2F%3E%3C%2Fsvg%3E");
 }
 #as-panel::after {
@@ -483,7 +586,7 @@
 }
 
 /* 手札入口、浮标和封面共用同一张图。 */
-:is(#as-ball,#as-panel-head,#jijishouzha-entry,#jijishouzha-wand) .as-mark::before {
+:is(#as-ball,#as-panel-head,#jijishouzha-entry,#jijishouzha-wand,.as-note-head) .as-mark::before {
     content: "";
     display: block;
     width: 36px;
